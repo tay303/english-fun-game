@@ -1,0 +1,18 @@
+{
+  "name": "English Fun Game โรงเรียนไทยประสิทธิ์ศาสตร์",
+  "short_name": "EFG ไทยประสิทธิ์",
+  "description": "เกมฝึกและแข่งขันภาษาอังกฤษ ป.1–ป.6 โรงเรียนไทยประสิทธิ์ศาสตร์",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFF3B8",
+  "theme_color": "#FFC81E",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

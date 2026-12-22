@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function teachers() { return get(/databases/$(db)/documents/config/teachers).data.emails; }
+    function isTeacher() {
+      return signedIn() && request.auth.token.email != null
+        && exists(/databases/$(db)/documents/config/teachers)
+        && request.auth.token.email.lower() in teachers();
+    }
+    function isGoogle() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+
+    // list of teacher e-mails; the very first Google user may create it once (to become the first teacher)
+    match /config/teachers {
+      allow read: if signedIn();
+      allow create: if isGoogle() && !exists(/databases/$(db)/documents/config/teachers)
+        && request.resource.data.emails == [request.auth.token.email.lower()];
+      allow update, delete: if isTeacher();
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isTeacher());
+      allow create: if isTeacher()
+        || (request.auth.uid == uid && isGoogle() && request.resource.data.role == 'student')
+        || (request.auth.uid == uid && isGoogle() && request.resource.data.role == 'teacher' && isTeacher());
+      allow update: if isTeacher()
+        || (request.auth.uid == uid && request.resource.data.role == resource.data.role
+            && request.resource.data.get('sid', '') == resource.data.get('sid', ''));
+      allow delete: if isTeacher();
+    }
+    // students' passwords, so teachers can reprint login cards
+    match /secrets/{uid} { allow read, write: if isTeacher(); }
+    match /sids/{sid} { allow read, write: if isTeacher(); }
+    match /scores/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+    match /boards/{key} { allow read, write: if signedIn(); }
+    match /rooms/{room} { allow read, write: if signedIn(); }
+    match /rooms/{room}/{rest=**} { allow read, write: if signedIn(); }
+  }
+}

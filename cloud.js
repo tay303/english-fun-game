@@ -323,15 +323,16 @@ function download(name, rows) {
 function parseLines(text) {
   return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/\t|,|;/).map(x => x.trim()))
     .filter(c => c[0] && !/รหัส|id/i.test(c[0]))
-    .map(c => { const sid = normSid(c[0]); let grade = parseInt(thaiDigits(c[2] || '').replace(/[^0-9]/g, '')) || TD.grade || 0; return { sid, name: (c[1] || '').slice(0, 40), grade: Math.min(6, Math.max(0, grade)), room: (c[3] || '').slice(0, 10) }; });
+    .map(c => { const sid = normSid(c[0]); let grade = parseInt(thaiDigits(c[2] || '').replace(/[^0-9]/g, '')) || TD.grade || 0; return { sid, name: (c[1] || '').slice(0, 40), grade: Math.min(6, Math.max(0, grade)), room: (c[3] || '').slice(0, 10), pw: thaiDigits(c[4] || '').trim() }; });
 }
 async function tStudents() {
   const all = TD.students || await loadStudents();
   const list = TD.grade ? all.filter(s => s.grade === TD.grade) : all;
   const body = $('#tdBody'); if (!body) return;
   body.innerHTML = `<div class="box"><h3>➕ เพิ่มนักเรียน</h3>
-    <p class="muted" style="margin:0 0 8px">วางรายชื่อจาก Excel ได้เลย บรรทัดละ 1 คน: <code>รหัสนักเรียน · ชื่อ-นามสกุล · ชั้น (1–6) · ห้อง</code> คั่นด้วย Tab หรือจุลภาค ระบบจะออกรหัสผ่าน 6 หลักให้อัตโนมัติ</p>
+    <p class="muted" style="margin:0 0 8px">วางรายชื่อจาก Excel ได้เลย บรรทัดละ 1 คน: <code>รหัสนักเรียน · ชื่อ-นามสกุล · ชั้น (1–6) · ห้อง · รหัสผ่าน (ไม่บังคับ)</code> คั่นด้วย Tab หรือจุลภาค ถ้าไม่ระบุรหัสผ่าน ระบบจะออกรหัส 6 หลักให้อัตโนมัติ</p>
     <textarea id="tdImp" placeholder="12345	ด.ช. สมชาย ใจดี	3	1&#10;12346	ด.ญ. สมหญิง รักเรียน	3	1"></textarea>
+    <div class="bar"><label class="muted" for="tdPw">รหัสผ่านเดียวกันทุกคนในรายการนี้ (ไม่ใส่ = สุ่มให้แต่ละคน):</label><input id="tdPw" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="อย่างน้อย 6 ตัว" style="max-width:220px;font-size:16px"></div>
     <div class="bar"><label class="muted" for="tdFile">หรือเลือกไฟล์ CSV:</label><input type="file" id="tdFile" accept=".csv,.txt" style="width:auto;font-size:14px;padding:4px"><button class="gbtn" id="tdCreate">สร้างบัญชี</button><span id="tdProg" class="muted"></span></div></div>
   <div class="box"><h3>👦 รายชื่อนักเรียน (${list.length} คน)</h3>
     <div class="bar">${gradeSel('tdG', TD.grade)}<button class="gbtn sm dark" id="tdPrint">🖨️ พิมพ์บัตรล็อกอิน</button><button class="gbtn sm alt" id="tdCsv">⬇️ ดาวน์โหลด CSV</button><button class="gbtn sm alt" id="tdReload">🔄 รีเฟรช</button>
@@ -348,7 +349,7 @@ async function tStudents() {
   $('#tdFile').onchange = async e => { const f = e.target.files[0]; if (f) $('#tdImp').value = await f.text(); };
   $('#tdCsv').onclick = () => download(`นักเรียน${TD.grade ? '_ป' + TD.grade : ''}.csv`, [['รหัสนักเรียน', 'ชื่อ', 'ชั้น', 'ห้อง', 'รหัสผ่าน'], ...list.map(s => [s.sid, s.name, s.grade, s.room, (TD.secrets[s.id] || {}).pw || (s.provider === 'google' ? 'Google' : '')])]);
   $('#tdPrint').onclick = () => printCards(list);
-  $('#tdCreate').onclick = () => createStudents(parseLines($('#tdImp').value));
+  $('#tdCreate').onclick = () => { const all = thaiDigits($('#tdPw').value).trim(); createStudents(parseLines($('#tdImp').value).map(r => ({ ...r, pw: r.pw || all }))); };
   body.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
     const uid = b.closest('tr').dataset.u, s = TD.students.find(x => x.id === uid), sec = TD.secrets[uid];
     if (b.dataset.act === 'reset') {
@@ -365,12 +366,14 @@ async function createStudents(rows) {
   if (!rows.length) { prog.textContent = 'ยังไม่มีรายชื่อ'; return; }
   const bad = rows.filter(r => !r.sid || !r.name || !r.grade);
   if (bad.length) { prog.innerHTML = `<span class="bad">มี ${bad.length} บรรทัดที่ข้อมูลไม่ครบ (ต้องมีรหัส ชื่อ และชั้น 1–6)</span>`; return; }
+  const shortPw = rows.filter(r => r.pw && r.pw.length < 6);
+  if (shortPw.length) { prog.innerHTML = `<span class="bad">รหัสผ่านต้องยาวอย่างน้อย 6 ตัว (มี ${shortPw.length} คนที่สั้นเกินไป)</span>`; return; }
   btn.disabled = true; let ok = 0, skip = 0, fail = 0; const made = [];
   for (const [i, r] of rows.entries()) {
     prog.textContent = `กำลังสร้าง ${i + 1}/${rows.length}…`;
     try {
       if (await B.get('sids/' + r.sid)) { skip++; continue; }
-      const pw = newPin(), uid = await B.createStudent(r.sid, pw);
+      const pw = r.pw || newPin(), uid = await B.createStudent(r.sid, pw);
       await B.set('users/' + uid, { name: r.name, grade: r.grade, room: r.room, sid: r.sid, role: 'student', provider: 'password', created: Date.now() });
       await B.set('secrets/' + uid, { sid: r.sid, pw }); await B.set('sids/' + r.sid, { uid });
       ok++; made.push({ ...r, id: uid, pw });

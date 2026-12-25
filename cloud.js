@@ -101,6 +101,8 @@ function makeRoom() {
     return {
       emit: async (topic, data) => { const rec = { data: clean(data), peer: me, at: Date.now() }; fireTopic(topic, data, me, true); if (topic === 'st') await B.set(base + '/ev/st', rec, false); else await B.add(base + '/' + topic.replace(/[^a-z]/g, ''), rec); },
       on: (topic, fn) => { (subs[topic] = subs[topic] || []).push(fn); if (topic !== 'st') watchTopic(topic); return () => {}; },
+      put: (key, data) => B.set(base + '/kv/' + key.replace(/[^a-zA-Z0-9_-]/g, ''), { data: clean(data), peer: me, at: Date.now() }, false),
+      onKey: (key, fn) => { unsubs.push(B.watch(base + '/kv/' + key.replace(/[^a-zA-Z0-9_-]/g, ''), d => { if (d && d.peer !== me && d.at >= t0) fn(d.data); })); },
       presence: async p => { myP = { ...myP, ...p }; await B.set(base + '/peers/' + me, { p: myP, at: Date.now() }, false); clearInterval(hb); hb = setInterval(() => B.set(base + '/peers/' + me, { p: myP, at: Date.now() }, false).catch(() => {}), 20000); },
       onPeers: fn => { peerSubs.push(fn); setTimeout(() => firePeers([...peers.values()], []), 50); return () => {}; },
       peers: () => [...peers.values()],

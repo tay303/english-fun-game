@@ -165,6 +165,22 @@ button:focus-visible,input:focus-visible{outline:4px solid #2b2350;outline-offse
 .hud .tag.vs{background:#2b2350;color:#fff}.hud .tag.vs b{color:#ffe066}
 @media (max-width:640px){.duel{gap:8px}.dpan{padding:10px 6px}.dstat{gap:6px}}
 </style>
+<style>
+/* 📺 live player screens on the big screen */
+.duel{align-items:stretch}
+.dbody{display:flex;gap:12px;align-items:stretch;width:100%;margin-top:8px}
+.dscr{position:relative;flex:none;height:min(64vh,600px);aspect-ratio:9/16;background:#140e32;border-radius:18px;overflow:hidden;box-shadow:0 0 0 4px #fff,0 6px 0 rgba(0,0,0,.2)}
+.dscr video,.dscr img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;background:#140e32}
+.dscr.vid video{display:block}.dscr.pics img{display:block}
+.dscr .dwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:18px;line-height:1.5}
+.dscr.vid .dwait,.dscr.pics .dwait{display:none}
+.dscr .live{position:absolute;bottom:8px;left:8px;background:#e11d48;color:#fff;font-weight:700;font-size:12px;border-radius:6px;padding:1px 7px;display:none;animation:thk 1.4s infinite}
+.dscr.vid .live,.dscr.pics .live{display:block}
+.dside{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}
+.dside .dmid .m{width:clamp(64px,8vw,100px)}
+.dside .dsc{font-size:clamp(40px,6vw,80px)}.dside .dstat{flex-wrap:wrap;justify-content:center;gap:6px}
+@media (max-width:900px){.dbody{flex-direction:column;align-items:center}.dscr{height:min(52vh,460px)}}
+</style>
 </head>
 <body>
 
@@ -934,6 +950,8 @@ function fbRoom() {
       return {
         emit: async (topic, data) => { const rec = { data: cl(data), peer: me, at: Date.now() }; fire(topic, data, me, true); if (topic === 'st') await F.setDoc(F.doc(db, base + '/ev/st'), rec); else await F.addDoc(F.collection(db, base + '/' + topic.replace(/[^a-z]/g, '')), rec); },
         on: (topic, fn) => { (subs[topic] = subs[topic] || []).push(fn); if (topic !== 'st') watchTopic(topic); return () => {}; },
+        put: (key, data) => F.setDoc(F.doc(db, base + '/kv/' + key.replace(/[^a-zA-Z0-9_-]/g, '')), { data: cl(data), peer: me, at: Date.now() }),
+        onKey: (key, fn) => { unsubs.push(F.onSnapshot(F.doc(db, base + '/kv/' + key.replace(/[^a-zA-Z0-9_-]/g, '')), sn => { const d = sn.data(); if (d && d.peer !== me && d.at >= t0) fn(d.data); }, () => {})); },
         presence: async p => { myP = cl({ ...myP, ...p }); await beat(); clearInterval(hb); hb = setInterval(beat, 20000); },
         onPeers: fn => { peerSubs.push(fn); setTimeout(() => firePeers([...peers.values()], []), 50); return () => {}; },
         peers: () => [...peers.values()],
@@ -976,12 +994,13 @@ function duelStart() {
     <div class="tug" style="margin-top:10px"><i class="y" id="tugY" style="width:50%"></i><i class="p" id="tugP" style="width:50%"></i></div>
     <div class="duel">${['Y', 'P'].map(t => `<div class="dpan ${t}" id="dp${t}">
       <div class="dh"><span>${t === 'Y' ? '🟡' : '🩷'} ${esc(st.names[t === 'Y' ? 0 : 1])}</span><small>👤 ${esc(MH.seats[t] ? MH.seats[t].name : '')}</small></div>
-      <div class="dmid"><div class="m" id="dm${t}">${mascot(TEAM_M(t), 'idle')}</div><div class="dst" id="dst${t}">⏳ กำลังโหลดเกม…</div></div>
+      <div class="dbody"><div class="dscr wait" id="dscr${t}"><video id="dv${t}" autoplay playsinline muted></video><img id="dimg${t}" alt="หน้าจอผู้เล่น"><div class="dwait">📡<br>กำลังเชื่อมต่อ<br>ภาพหน้าจอ…</div><span class="live">● LIVE</span></div>
+      <div class="dside"><div class="dmid"><div class="m" id="dm${t}">${mascot(TEAM_M(t), 'idle')}</div></div><div class="dst" id="dst${t}">⏳ กำลังโหลดเกม…</div>
       <div class="dsc" id="dsc${t}">0</div><div class="dhe" id="dhe${t}">❤❤❤</div>
       <div class="dstat"><span>✅ <b id="dr${t}">0</b></span><span>❌ <b id="dw${t}">0</b></span><span>🪙 <b id="dc${t}">0</b></span></div>
-      <div class="dinfo" id="di${t}">&nbsp;</div><div class="dfx" id="dfx${t}"></div></div>`).join('')}</div>
+      <div class="dinfo" id="di${t}">&nbsp;</div></div></div><div class="dfx" id="dfx${t}"></div></div>`).join('')}</div>
     <div class="keys">${ic} ${nm}: ผู้เล่นเล่นบนเครื่องของตัวเอง · จอนี้แสดงคะแนนสด · จบเมื่อทั้งคู่แพ้ หรือครบ ${st.dmin || 3} นาที · คะแนนสูงกว่าชนะ</div>`;
-  show('play', true); sfx.lock(); mhSend();
+  viewReset(); show('play', true); sfx.lock(); mhSend();
   clearInterval(MH.div); MH.div = setInterval(duelTick, 250);
 }
 function duelPs(x) {
@@ -1007,6 +1026,7 @@ function duelPaint(t) {
 }
 function duelTick() {
   if (!game || !game.duel) return clearInterval(MH && MH.div);
+  viewMode('Y'); viewMode('P');
   const left = game.t0 + (st.dmin || 3) * 60000 - Date.now(), c = $('#dClock');
   if (game.phase === 'duel') {
     if (c) { c.textContent = '⏱ ' + mmss(left); c.classList.toggle('low', left < 30000); }
@@ -1017,7 +1037,7 @@ function duelTick() {
 }
 function duelEnd() {
   if (!game || !game.duel || game.phase === 'dend') return;
-  clearInterval(MH.div); game.phase = 'dend'; stopAll();
+  clearInterval(MH.div); game.phase = 'dend'; stopAll(); setTimeout(viewReset, 1000);
   const y = game.ps.Y.score, p = game.ps.P.score, w = y > p ? 'Y' : p > y ? 'P' : null; game.winner = w; game.kind = 'battle';
   mhSend(); show('done');
   const card = t => { const s = game.ps[t]; return `<div style="background:var(--${t})"><div class="crown">${w === t ? '👑' : w === null ? '🤝' : ''}</div><div class="m">${w === t ? heroine('joy') : mascot(TEAM_M(t), w ? 'sad' : 'joy')}</div>
@@ -1050,6 +1070,7 @@ async function duelPhoneStart(d) {
   if (!MATCH) return;
   $('#hVs').style.display = '';
   clearInterval(MATCH.iv); MATCH.iv = setInterval(() => duelSend(false), 1000); duelSend(true);
+  castStart();
 }
 function duelVs(d) {
   const el = $('#hVs'); if (!el || !MATCH) return; const o = PH.team === 'Y' ? 'P' : 'Y', s = d.dps && d.dps[o];
@@ -1067,7 +1088,7 @@ function duelWaitScreen() {
 function duelPhoneEnd(d) {
   if (!MATCH) return;
   if (!MATCH.done) { MATCH.done = true; if (R && R.mode !== 'over' && R.mode !== 'menu') gameOver(); else if (ARC && ARC.mode !== 'over' && ARC.mode !== 'menu') arcOver(); duelSend(true); }
-  if (d.ph !== 'dend' || MATCH.shown) return; MATCH.shown = true; clearInterval(MATCH.iv);
+  if (d.ph !== 'dend' || MATCH.shown) return; MATCH.shown = true; clearInterval(MATCH.iv); setTimeout(castStop, 1500);
   const me = PH.team, o = me === 'Y' ? 'P' : 'Y', a = d.dps[me].score, b = d.dps[o].score, win = d.winner === me, tie = !d.winner;
   ROV.classList.remove('side');
   ROV.innerHTML = `<div class="comic menu"><h2>${win ? 'YOU WIN!' : tie ? 'DRAW!' : 'GOOD GAME!'}</h2><div style="width:150px;margin:0 auto">${win ? heroine('joy') : mascot(TEAM_M(me), tie ? 'joy' : 'sad')}</div>
@@ -1076,11 +1097,126 @@ function duelPhoneEnd(d) {
   ROV.classList.remove('hide'); if (win) { sfx.win(); confetti([me === 'Y' ? '#FFC81E' : '#FF6FB1', '#fff']); }
 }
 function duelStopLocal() {
+  castStop();
   if (MATCH) { clearInterval(MATCH.iv); MATCH = null; }
   const v = $('#hVs'); if (v) v.style.display = 'none';
   if (R) { cancelAnimationFrame(rafId); clearInterval(qTimer); R = null; }
   if (ARC) arcStop();
   clearInterval(beatId); RUN.classList.add('hide'); document.body.classList.remove('inrun'); $('#ink').style.opacity = 0;
+}
+
+/* ---------- 📺 Live screens: each player's device streams its game screen to the big screen ----------
+   Main path: WebRTC video (smooth, real time) with signalling through the room.
+   Backup path: small JPEG pictures twice a second through the room, used when a direct
+   connection can't be made (some networks block it). */
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+const roomPut = (r, key, data) => r.put ? r.put(key, data) : r.emit('kv', { key, data });
+const roomOnKey = (r, key, fn) => r.onKey ? r.onKey(key, fn) : r.on('kv', m => { if (!m.sameTab && m.data && m.data.key === key) fn(m.data.data); });
+let CAST = null;
+/* --- player side --- */
+function castStart() {
+  castStop(); if (!PH || !MATCH) return;
+  const base = document.createElement('canvas'), out = document.createElement('canvas');
+  CAST = { base, bctx: base.getContext('2d'), out, ctx: out.getContext('2d'), lastCopy: 0, pc: null, frames: false, fi: 0, t0: Date.now(), pend: [], team: PH.team, qkey: '', q: null };
+  castSize();
+  try { CAST.stream = out.captureStream ? out.captureStream(15) : null; } catch (e) { CAST.stream = null; }
+  CAST.iv = setInterval(castCompose, 66);
+  CAST.fiv = setInterval(castFrameSend, 500);
+  if (CAST.stream && window.RTCPeerConnection) castOffer(); else CAST.frames = true;
+  CAST.watch = setInterval(() => { if (!CAST) return; const s = CAST.pc && CAST.pc.connectionState; if (s === 'connected') CAST.frames = false; else if (Date.now() - CAST.t0 > 7000 || s === 'failed' || s === 'disconnected') CAST.frames = true; if (s === 'failed') castOffer(); }, 1000);
+}
+function castSize() {
+  const src = E && E.renderer && E.renderer.domElement; if (!src || !CAST) return;
+  const w = src.width || 360, h = src.height || 640, k = Math.min(1, 300 / Math.min(w, h), 560 / Math.max(w, h));
+  const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
+  if (CAST.out.width !== W || CAST.out.height !== H) { CAST.base.width = CAST.out.width = W; CAST.base.height = CAST.out.height = H; }
+}
+function castCopy() { // called right after the 3D frame is drawn, while its pixels are still there
+  if (!CAST || !E) return; const now = performance.now(); if (now - CAST.lastCopy < 60) return; CAST.lastCopy = now;
+  castSize(); try { CAST.bctx.drawImage(E.renderer.domElement, 0, 0, CAST.base.width, CAST.base.height); } catch (e) {}
+}
+function castQuestion() {
+  const root = (R && R.mode === 'question') ? ROV : (!AQ.classList.contains('hide') ? AQ : null); if (!root) return null;
+  const tx = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
+  const title = tx(root.querySelector('.aqt') || root.querySelector('.inst') || root.querySelector('h2'));
+  const bodyEl = root.querySelector('.qcard, .aqb, .word, .sent, .pic'); let body = tx(bodyEl);
+  if (!body && bodyEl) { const img = bodyEl.querySelector('img[alt]'); if (img) body = img.alt; }
+  const opts = [...root.querySelectorAll('.ch')].map(b => ({ t: tx(b).replace(/^[1-4]\s*/, '').replace(/^[▲◆●■]\s*/, ''), ok: b.classList.contains('right'), bad: b.classList.contains('wrong') }));
+  return { title, body: body.slice(0, 60), opts };
+}
+function castCompose() {
+  if (!CAST) return; const c = CAST.ctx, W = CAST.out.width, H = CAST.out.height, col = CAST.team === 'Y' ? '#FFC81E' : '#FF6FB1';
+  c.drawImage(CAST.base, 0, 0);
+  const s = duelState() || { score: 0, hearts: 3 };
+  // top bar
+  c.fillStyle = 'rgba(20,14,50,.78)'; c.fillRect(0, 0, W, 34); c.fillStyle = col; c.fillRect(0, 34, W, 4);
+  c.font = '600 17px Mitr, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.textAlign = 'left';
+  c.fillText('❤'.repeat(Math.max(0, s.hearts || 0)) + '♡'.repeat(Math.max(0, 3 - (s.hearts || 0))), 8, 18);
+  c.textAlign = 'right'; c.fillStyle = '#ffe066'; c.font = '700 20px Mitr, sans-serif'; c.fillText(String(s.score || 0), W - 8, 18);
+  // question card (the question pops up as page elements, not in the 3D picture, so redraw it here)
+  const q = castQuestion();
+  if (q && (q.body || q.opts.length)) {
+    const n = q.opts.length, oh = 30, ph = 54 + (q.body ? 34 : 0) + Math.ceil(n / 2) * (oh + 6), y0 = Math.max(44, H - ph - 12);
+    c.fillStyle = 'rgba(255,255,255,.95)'; roundRect(c, 8, y0, W - 16, ph, 14); c.fill();
+    c.textAlign = 'center'; c.fillStyle = '#2b2350'; c.font = '500 13px Mitr, sans-serif'; c.fillText(q.title.slice(0, 40), W / 2, y0 + 16);
+    let y = y0 + 34; if (q.body) { c.font = '600 22px Mitr, sans-serif'; c.fillText(q.body.slice(0, 26), W / 2, y + 6); y += 34; }
+    const ow = (W - 16 - 18) / 2, cols = ['#ff4d6d', '#2f80ff', '#1fb36b', '#ff9800'];
+    q.opts.forEach((o, i) => { const x = 14 + (i % 2) * (ow + 6), yy = y + Math.floor(i / 2) * (oh + 6);
+      c.fillStyle = o.ok ? '#16a34a' : o.bad ? '#b91c1c' : cols[i % 4]; roundRect(c, x, yy, ow, oh, 9); c.fill();
+      c.fillStyle = '#fff'; c.font = `600 ${o.t.length > 12 ? 12 : 15}px Mitr, sans-serif`; c.fillText(o.t.slice(0, 18), x + ow / 2, yy + oh / 2 + 1); });
+  }
+  if (MATCH && MATCH.done) { c.fillStyle = 'rgba(20,14,50,.6)'; c.fillRect(0, H / 2 - 40, W, 80); c.fillStyle = '#ffe066'; c.textAlign = 'center'; c.font = '700 34px Mitr, sans-serif'; c.fillText('FINISH! 🏁', W / 2, H / 2 + 2); }
+}
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function castFrameSend() {
+  if (!CAST || !CAST.frames || !PH) return;
+  try { const d = CAST.out.toDataURL('image/jpeg', .5); CAST.fi = (CAST.fi + 1) % 2; roomPut(PH.r, `fr${CAST.team}${CAST.fi}`, { d, t: Date.now() }).catch?.(() => {}); } catch (e) {}
+}
+async function castOffer() {
+  if (!CAST || !CAST.stream) return; try { CAST.pc && CAST.pc.close(); } catch (e) {}
+  const pc = new RTCPeerConnection({ iceServers: ICE }); CAST.pc = pc; CAST.pend = []; CAST.sid = Math.random().toString(36).slice(2, 8);
+  CAST.stream.getTracks().forEach(tr => pc.addTrack(tr, CAST.stream));
+  pc.onicecandidate = e => { if (e.candidate && CAST && CAST.pc === pc) PH.r.emit('rtc', { k: 'ice', to: 'host', from: PH.id, team: CAST.team, sid: CAST.sid, cand: e.candidate.toJSON() }).catch(() => {}); };
+  const off = await pc.createOffer(); await pc.setLocalDescription(off);
+  PH.r.emit('rtc', { k: 'offer', to: 'host', from: PH.id, team: CAST.team, sid: CAST.sid, sdp: pc.localDescription.sdp }).catch(() => {});
+}
+async function castSignal(x) { // messages from the big screen
+  if (!CAST || !CAST.pc || !PH || x.to !== PH.id || x.sid !== CAST.sid) return; const pc = CAST.pc;
+  try {
+    if (x.k === 'answer') { await pc.setRemoteDescription({ type: 'answer', sdp: x.sdp }); for (const c of CAST.pend) await pc.addIceCandidate(c).catch(() => {}); CAST.pend = []; }
+    else if (x.k === 'ice' && x.cand) { if (pc.remoteDescription) await pc.addIceCandidate(x.cand).catch(() => {}); else CAST.pend.push(x.cand); }
+    else if (x.k === 'again') castOffer();
+  } catch (e) { console.warn('cast', e); }
+}
+function castStop() { if (!CAST) return; clearInterval(CAST.iv); clearInterval(CAST.fiv); clearInterval(CAST.watch); try { CAST.pc && CAST.pc.close(); } catch (e) {} try { CAST.stream && CAST.stream.getTracks().forEach(t => t.stop()); } catch (e) {} CAST = null; }
+/* --- big screen side --- */
+const VIEW = { Y: null, P: null };
+function viewReset() { for (const t of ['Y', 'P']) { const v = VIEW[t]; if (v) { try { v.pc && v.pc.close(); } catch (e) {} } VIEW[t] = { pc: null, sid: '', pend: [], frT: 0, vidOK: false }; } }
+async function viewSignal(x) {
+  if (!MH || !game || !game.duel || x.to !== 'host') return; const t = x.team, s = MH.seats[t]; if (!s || s.id !== x.from) return;
+  const v = VIEW[t] || (VIEW[t] = { pc: null, sid: '', pend: [], frT: 0, vidOK: false });
+  try {
+    if (x.k === 'offer') {
+      try { v.pc && v.pc.close(); } catch (e) {}
+      const pc = new RTCPeerConnection({ iceServers: ICE }); v.pc = pc; v.sid = x.sid; v.pend = []; v.vidOK = false;
+      pc.ontrack = e => { const el = $('#dv' + t); if (el) { el.srcObject = e.streams[0] || new MediaStream([e.track]); el.play().catch(() => {}); } };
+      pc.onconnectionstatechange = () => { v.vidOK = pc.connectionState === 'connected'; viewMode(t); };
+      pc.onicecandidate = e => { if (e.candidate && v.pc === pc) MH.r.emit('rtc', { k: 'ice', to: x.from, sid: x.sid, cand: e.candidate.toJSON() }).catch(() => {}); };
+      await pc.setRemoteDescription({ type: 'offer', sdp: x.sdp });
+      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+      MH.r.emit('rtc', { k: 'answer', to: x.from, sid: x.sid, sdp: pc.localDescription.sdp }).catch(() => {});
+      for (const c of v.pend) await pc.addIceCandidate(c).catch(() => {}); v.pend = [];
+    } else if (x.k === 'ice' && x.cand && x.sid === v.sid) { if (v.pc && v.pc.remoteDescription) await v.pc.addIceCandidate(x.cand).catch(() => {}); else v.pend.push(x.cand); }
+  } catch (e) { console.warn('view', e); }
+}
+function viewFrame(t, f) {
+  if (!game || !game.duel || !f || !f.d) return; const v = VIEW[t] || (VIEW[t] = { pend: [], frT: 0 });
+  if (f.t <= v.frT) return; v.frT = f.t; const im = $('#dimg' + t); if (im) im.src = f.d; viewMode(t);
+}
+function viewMode(t) { // video when the direct stream works, otherwise the pictures
+  const v = VIEW[t] || {}, box = $('#dscr' + t); if (!box) return;
+  const vid = !!v.vidOK, pics = !vid && Date.now() - (v.frT || 0) < 4000;
+  box.classList.toggle('vid', vid); box.classList.toggle('pics', pics); box.classList.toggle('wait', !vid && !pics);
 }
 
 /* ---------- ⚡ Quick Answer room: host (projector, room leader) ---------- */
@@ -1110,6 +1246,8 @@ async function hostLobby() {
   let r; try { r = await room.join('efg-' + code); } catch (e) { S.setup.innerHTML = NOROOM; return; }
   MH = { r, code, game: isDuel(st.bgame) ? st.bgame : 'quiz', seats: { Y: null, P: null }, peers: [], seen: new Map(), block: {} };
   r.on('ps', m => { if (!m.sameTab) duelPs(m.data || {}); });
+  r.on('rtc', m => { if (!m.sameTab) viewSignal(m.data || {}); });
+  for (const t of ['Y', 'P']) for (const i of [0, 1]) roomOnKey(r, `fr${t}${i}`, f => viewFrame(t, f));
   r.presence({ role: 'host' }).catch(() => {});
   r.on('ans', m => { if (m.sameTab || !game || !game.remote) return; const x = m.data || {}, s = MH && MH.seats[x.team];
     if (!game.duel && (x.team === 'Y' || x.team === 'P') && s && x.id === s.id && x.qi === game.i && Number.isInteger(x.i)) lockIn(x.team, x.i); });
@@ -1186,7 +1324,7 @@ function mhBackToLobby() { // "play again" keeps the room and both players; ever
   for (const t of ['Y', 'P']) if (MH.seats[t]) MH.seats[t].ready = false;
   S.setup.innerHTML = ''; hostLobbyRender(); mhSend();
 }
-function mhClose() { if (MH) { clearInterval(MH.iv); clearInterval(MH.div); try { MH.r.emit('st', { v: 2, ph: 'closed' }).catch(() => {}); } catch (e) {} MH.r.leave && MH.r.leave().catch(() => {}); } MH = null; }
+function mhClose() { try { viewReset(); } catch (e) {} if (MH) { clearInterval(MH.iv); clearInterval(MH.div); try { MH.r.emit('st', { v: 2, ph: 'closed' }).catch(() => {}); } catch (e) {} MH.r.leave && MH.r.leave().catch(() => {}); } MH = null; }
 
 /* ---------- ⚡ Quick Answer room: player's own device ---------- */
 let PH = null;
@@ -1214,6 +1352,7 @@ async function phoneJoin() {
   PH = { r, id: myPid(), name, code, want: 'any', ready: false, team: null, qi: -1, ph: '', lastSeen: performance.now(), t0: performance.now(), seats: { Y: null, P: null } };
   phPresence();
   r.on('st', m => { if (m.sameTab) return; phoneState(m.data || {}); });
+  r.on('rtc', m => { if (!m.sameTab) castSignal(m.data || {}); });
   document.body.classList.add('inbattle');
   phoneLobby('กำลังหาห้อง…');
   clearInterval(PH.iv); PH.iv = setInterval(phoneTick, 100);
@@ -1961,7 +2100,7 @@ function tick(now) {
   else { const sh = R.shake > 0 ? (R.shake -= dt, (Math.random() - .5) * .35 * R.shake * 3) : 0; R.camY = (R.camY ?? 0) + ((R.ground || 0) - (R.camY ?? 0)) * Math.min(1, dt * 5); camera.position.set(R.x * .7 + sh, 2.95 + R.camY + (R.y - (R.ground || 0)) * .3 - R.sl * .3, 5.5); camera.lookAt(R.x * .85, 1.15 + R.camY, -8); camera.fov = 60 + (R.speed - 10) * .9; }
   camera.updateProjectionMatrix();
   if (R.mode === 'question') { if (R.qDrawn) return; R.qDrawn = true; } else R.qDrawn = false;
-  E.renderer.render(E.scene, camera);
+  E.renderer.render(E.scene, camera); if (CAST) castCopy();
 }
 function crash() {
   if (R.pow.shield > 0) { R.pow.shield = 0; R.inv = 1.2; burst('BLOCK!', '#00e5ff'); sfx.lock(); return; }
@@ -2504,7 +2643,7 @@ function arcTick(now) {
   for (const m of g.mixers()) if (m) m.update(ARC.mode === 'pause' || ARC.mode === 'question' ? 0 : dt);
   g.camera(dt);
   if (ARC.mode === 'question') { if (ARC.qDrawn) return; ARC.qDrawn = true; } else ARC.qDrawn = false;
-  E.renderer.render(g.scene, g.cam);
+  E.renderer.render(g.scene, g.cam); if (CAST) castCopy();
 }
 async function arcOpen(id) {
   stopAll(); game = null; cancelAnimationFrame(rafId); cancelAnimationFrame(arcRaf); R = null;

@@ -8,11 +8,13 @@ service cloud.firestore {
         && exists(/databases/$(db)/documents/config/teachers)
         && request.auth.token.email.lower() in teachers();
     }
+    // guests (anonymous sign-in, used only for multi-device game rooms) may not touch school data
+    function member() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
     function isGoogle() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
 
     // list of teacher e-mails; the very first Google user may create it once (to become the first teacher)
     match /config/teachers {
-      allow read: if signedIn();
+      allow read: if member();
       allow create: if isGoogle() && !exists(/databases/$(db)/documents/config/teachers)
         && request.resource.data.emails == [request.auth.token.email.lower()];
       allow update, delete: if isTeacher();
@@ -31,11 +33,11 @@ service cloud.firestore {
     match /secrets/{uid} { allow read, write: if isTeacher(); }
     match /sids/{sid} { allow read, write: if isTeacher(); }
     match /scores/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if member() && request.resource.data.uid == request.auth.uid;
       allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
     }
     match /config/features { allow read: if signedIn(); allow write: if isTeacher(); }
-    match /boards/{key} { allow read, write: if signedIn(); }
+    match /boards/{key} { allow read: if signedIn(); allow write: if member(); }
     match /rooms/{room} { allow read, write: if signedIn(); }
     match /rooms/{room}/{rest=**} { allow read, write: if signedIn(); }
   }

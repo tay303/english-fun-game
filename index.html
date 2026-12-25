@@ -900,15 +900,64 @@ function mockRoom() {
   } };
 }
 let roomP = null;
+/* Multi-device rooms on the school's Firebase project: any device can join with just the room code
+   (guest sign-in, no Claude or Google account needed). */
+const FB_CFG = { apiKey: 'AIzaSyD7Ujjtl6_90PFtJL6PgWqPNApUlhgxL3U', authDomain: 'efg-thaiprasitsart.firebaseapp.com', projectId: 'efg-thaiprasitsart', storageBucket: 'efg-thaiprasitsart.firebasestorage.app', messagingSenderId: '489236711986', appId: '1:489236711986:web:bff44198a12b3c2f144a2b' };
+let fbrP = null;
+function loadFBR() {
+  if (window.FBR) return Promise.resolve(window.FBR);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/fbroom.js'; sc.onload = () => window.FBR ? res(window.FBR) : rej(new Error('no FBR')); sc.onerror = rej; document.head.appendChild(sc); });
+}
+function fbRoom() {
+  if (!fbrP) fbrP = (async () => {
+    const F = await loadFBR();
+    const app = F.initializeApp(FB_CFG, 'efg-room');
+    const auth = F.initializeAuth(app, { persistence: F.inMemoryPersistence });
+    await F.signInAnonymously(auth);
+    const db = F.initializeFirestore(app, { localCache: F.memoryLocalCache() });
+    const cl = o => JSON.parse(JSON.stringify(o ?? null));
+    return { async join(name) {
+      const me = Math.random().toString(36).slice(2, 10), base = 'rooms/' + name.replace(/[^a-zA-Z0-9_-]/g, ''), t0 = Date.now() - 3000;
+      const subs = {}, unsubs = [], peers = new Map(), peerSubs = [], watched = {}; let myP = {}, hb = null;
+      const fire = (topic, data, peer, sameTab) => (subs[topic] || []).forEach(f => { try { f({ topic, data, peer, sameTab, isMe: sameTab }); } catch (e) { console.error(e); } });
+      const firePeers = (joined = [], left = []) => { const ps = [...peers.values()]; peerSubs.forEach(f => f({ peers: ps, joined, left, updated: [] })); };
+      unsubs.push(F.onSnapshot(F.doc(db, base + '/ev/st'), sn => { const d = sn.data(); if (d && d.peer !== me && d.at >= t0) fire('st', d.data, d.peer, false); }, () => {}));
+      const watchTopic = topic => { const col = topic.replace(/[^a-z]/g, ''); if (watched[col]) return; watched[col] = 1;
+        unsubs.push(F.onSnapshot(F.query(F.collection(db, base + '/' + col), F.where('at', '>=', t0)), sn => sn.docChanges().forEach(c => { if (c.type !== 'added') return; const d = c.doc.data(); if (d.peer !== me) fire(topic, d.data, d.peer, false); }), () => {})); };
+      unsubs.push(F.onSnapshot(F.collection(db, base + '/peers'), sn => { const j = [], l = [];
+        for (const c of sn.docChanges()) { const id = c.doc.id, d = c.doc.data() || {}; if (id === me) continue;
+          if (c.type === 'removed' || (d.at || 0) < Date.now() - 60000) { if (peers.delete(id)) l.push(id); }
+          else { const isNew = !peers.has(id), pr = { peer: id, presence: d.p || {}, sameTab: false, at: d.at }; peers.set(id, pr); if (isNew) j.push(pr); } }
+        firePeers(j, l); }, () => {}));
+      const prune = setInterval(() => { const l = []; for (const [id, pr] of peers) if ((pr.at || 0) < Date.now() - 60000) { peers.delete(id); l.push(id); } if (l.length) firePeers([], l); }, 15000);
+      const beat = () => F.setDoc(F.doc(db, base + '/peers/' + me), { p: myP, at: Date.now() }).catch(() => {});
+      return {
+        emit: async (topic, data) => { const rec = { data: cl(data), peer: me, at: Date.now() }; fire(topic, data, me, true); if (topic === 'st') await F.setDoc(F.doc(db, base + '/ev/st'), rec); else await F.addDoc(F.collection(db, base + '/' + topic.replace(/[^a-z]/g, '')), rec); },
+        on: (topic, fn) => { (subs[topic] = subs[topic] || []).push(fn); if (topic !== 'st') watchTopic(topic); return () => {}; },
+        presence: async p => { myP = cl({ ...myP, ...p }); await beat(); clearInterval(hb); hb = setInterval(beat, 20000); },
+        onPeers: fn => { peerSubs.push(fn); setTimeout(() => firePeers([...peers.values()], []), 50); return () => {}; },
+        peers: () => [...peers.values()],
+        leave: async () => { clearInterval(hb); clearInterval(prune); unsubs.forEach(u => { try { u(); } catch (e) {} }); try { await F.deleteDoc(F.doc(db, base + '/peers/' + me)); } catch (e) {} },
+        connected: () => navigator.onLine !== false
+      };
+    } };
+  })().catch(e => { console.warn('room: firebase unavailable', e); fbrP = null; return null; });
+  return fbrP;
+}
 function getRoom() {
   if (window.__room) return Promise.resolve(window.__room);
   if (location.hash === '#localtest') return Promise.resolve(mockRoom());
-  if (!roomP) roomP = Promise.race([(window.claude?.use ? window.claude.use('room') : Promise.resolve(null)).catch(() => null), new Promise(r => setTimeout(() => r(null), 15000))]);
+  if (!roomP) roomP = (async () => {
+    const t = ms => new Promise(r => setTimeout(() => r(null), ms));
+    const fb = await Promise.race([fbRoom(), t(12000)]); if (fb) return fb;
+    const cr = await Promise.race([(window.claude?.use ? window.claude.use('room') : Promise.resolve(null)).catch(() => null), t(12000)]);
+    if (!cr) roomP = null; return cr;
+  })();
   return roomP;
 }
-const NOROOM = `<div class="panel" style="text-align:center"><div style="font-size:48px">📡</div><h2 style="margin:6px 0">เชื่อมต่อหลายเครื่องไม่ได้</h2>
-  <p>โหมดแยกจอต้องเปิดลิงก์เกมใน claude.ai บน<b>เครื่องที่ล็อกอินบัญชีของคุณครู</b>ทุกเครื่อง (จอหลัก มือถือทีมเหลือง มือถือทีมชมพู)<br>ไฟล์ออฟไลน์ใช้โหมดนี้ไม่ได้ ให้ใช้โหมด "จอเดียว" แทน</p>
-  <div class="act"><button class="btn alt" id="bk">กลับหน้าแรก</button></div></div>`;
+const NOROOM = `<div class="panel" style="text-align:center"><div style="font-size:48px">📡</div><h2 style="margin:6px 0">ยังเชื่อมต่อห้องไม่ได้</h2>
+  <p>เช็กว่าเครื่องนี้ต่ออินเทอร์เน็ตอยู่ แล้วลองใหม่อีกครั้ง<br>หรือเปิดแอปโรงเรียน <b>tay303.github.io/english-fun-game</b> ซึ่งใช้ห้องเดียวกันได้ทุกเครื่อง</p>
+  <div class="act"><button class="btn go" id="roomRetry">🔄 ลองใหม่</button><a class="btn alt" href="https://tay303.github.io/english-fun-game/" target="_blank" rel="noopener">เปิดแอปโรงเรียน</a><button class="btn alt" id="bk">กลับหน้าแรก</button></div></div>`;
 
 /* ---------- 👥 Duel rooms for Word Runner / Robo Boss / Sky Jumper / Neon Snake ----------
    Big screen = spectator (shared screen). Each player plays the real 3D game on their own device
@@ -1051,6 +1100,7 @@ function seatsHTML(seats, o = {}) {
     </div>`; }).join('')}</div>`;
 }
 async function hostLobby() {
+  S.setup.dataset.lastRoom = 'host';
   const d = G[st.g];
   st.names = [($('#nY').value || 'สีเหลือง').trim().slice(0, 16), ($('#nP').value || 'สีชมพู').trim().slice(0, 16)]; store.set('names', st.names);
   S.setup.innerHTML = `<div class="panel" style="text-align:center"><h2 style="margin:0">🏠 กำลังสร้างห้อง…</h2></div>`;
@@ -1154,6 +1204,7 @@ function phoneJoinScreen() {
   show('setup'); setTimeout(() => $('#phCode') && $('#phCode').focus(), 50);
 }
 async function phoneJoin() {
+  S.setup.dataset.lastRoom = 'join';
   const code = ($('#phCode').value || '').replace(/\D/g, ''), name = ($('#phName').value || '').trim().slice(0, 20);
   if (code.length !== 4) { $('#phMsg').textContent = 'ใส่รหัส 4 หลักก่อนนะ'; return; }
   if (!name) { $('#phMsg').textContent = 'พิมพ์ชื่อของเราก่อนนะ'; $('#phName').focus(); return; }
@@ -1270,6 +1321,7 @@ document.addEventListener('click', e => {
   if (t.id === 'phReady' && PH) { e.stopImmediatePropagation(); unlock(); PH.ready = !PH.ready; PH.ready ? sfx.ok() : sfx.tap(); phPresence(); if (PH.team && PH.seats[PH.team]) PH.seats[PH.team] = { ...PH.seats[PH.team], ready: PH.ready }; return phoneLobby(); }
   if (t.id === 'phStand' && PH) { e.stopImmediatePropagation(); PH.want = null; PH.ready = false; PH.team = null; phPresence(); return phoneLobby(); }
   if (t.id === 'phJoin2') { e.stopImmediatePropagation(); unlock(); return phoneJoinScreen(); }
+  if (t.id === 'roomRetry') { e.stopImmediatePropagation(); roomP = null; fbrP = null; return PH === null && MH === null && S.setup.dataset.lastRoom === 'join' ? phoneJoinScreen() : setup(); }
   if (t.id === 'replay' && game && game.kind === 'battle' && MH) { e.stopImmediatePropagation(); return mhBackToLobby(); }
 }, true);
 

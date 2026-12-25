@@ -5,7 +5,6 @@
 const CFG = window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey ? window.FIREBASE_CONFIG : null;
 const MOCK = /[#&?]localtest|[?&]mock/.test(location.href);
 const SDOM = 'students.efg-tps.app';          // synthetic e-mail domain for student-ID accounts (never receives mail)
-const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
 const clean = o => JSON.parse(JSON.stringify(o ?? null));
@@ -135,7 +134,15 @@ css.textContent = `
 .gate .grades button{border:3px solid #ddd6f7;background:#fff;border-radius:14px;padding:10px;font:600 20px Mitr;color:#2b2350;cursor:pointer}
 .gate .grades button.on{background:#2b2350;color:#fff;border-color:#2b2350}
 .gate .boot{font-size:18px;padding:30px 0}
-#acct{position:fixed;top:10px;right:10px;z-index:900;font-family:Mitr,system-ui,sans-serif}
+#acct{position:fixed;top:10px;right:10px;z-index:900;font-family:Mitr,system-ui,sans-serif;display:flex;gap:6px;align-items:flex-start}
+#acct>#instB{border:0;border-radius:99px;padding:8px 14px;font:600 15px Mitr;background:#22c55e;color:#fff;box-shadow:0 3px 0 #15803d;cursor:pointer}
+body.inrun #acct>#instB,body.inbattle #acct>#instB{display:none}
+#acct .menu{top:44px}
+.instm{position:fixed;inset:0;z-index:10000;background:rgba(20,14,50,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Mitr,system-ui,sans-serif;color:#2b2350}
+.instc{background:#fff;border-radius:26px;padding:20px;width:min(420px,100%);text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.15)}
+.instc img{border-radius:18px}.instc h3{margin:6px 0 4px;font-size:22px}
+.instc ol{text-align:left;margin:8px 0 12px;padding-left:22px;line-height:1.6;font-size:16px}
+.instl{display:flex;gap:6px;margin-bottom:10px}.instl input{flex:1;min-width:0;font:14px Mitr;padding:8px 10px;border-radius:12px;border:2px solid #ddd6f7}
 #acct>button{border:0;background:#fff;color:#2b2350;border-radius:999px;padding:6px 14px;font:500 15px Mitr;box-shadow:0 3px 0 rgba(0,0,0,.18);cursor:pointer;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #acct .menu{position:absolute;right:0;top:44px;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:8px;min-width:230px;display:none}
 #acct.open .menu{display:block}
@@ -176,10 +183,22 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderAcct(); const b = $('#gInstall'); if (b) b.hidden = false; });
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const inApp = /Line\/|FBAN|FBAV|Instagram|TikTok|Messenger/i.test(navigator.userAgent);
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+window.addEventListener('appinstalled', () => { installEvt = null; renderAcct(); const b = $('#gInstall'); if (b) b.hidden = true; });
 async function doInstall() {
   if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; renderAcct(); return; }
-  alert(isIOS ? 'iPhone / iPad: กดปุ่ม "แชร์" (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"'
-    : 'เปิดเมนูของเบราว์เซอร์ (⋮) แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มไปยังหน้าจอหลัก"');
+  let m = $('#instM'); if (m) m.remove();
+  m = document.createElement('div'); m.id = 'instM'; m.className = 'instm';
+  const steps = inApp ? `<li>แอปนี้เปิดอยู่ในเบราว์เซอร์ของ LINE / Facebook ซึ่งติดตั้งไม่ได้</li><li>กดปุ่ม <b>⋮</b> หรือ <b>⋯</b> มุมจอ แล้วเลือก <b>"เปิดในเบราว์เซอร์" / "Open in Chrome / Safari"</b></li><li>แล้วกด "ติดตั้งแอป" อีกครั้ง</li>`
+    : isIOS ? `<li>เปิดลิงก์นี้ใน <b>Safari</b></li><li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่างจอ</li><li>เลื่อนลงแล้วเลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b> → กด <b>เพิ่ม</b></li>`
+    : `<li>เปิดลิงก์นี้ใน <b>Chrome</b> (หรือ Edge บนคอมพิวเตอร์)</li><li>กดปุ่ม <b>⋮</b> มุมขวาบน</li><li>เลือก <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มลงในหน้าจอหลัก"</b></li><li>ถ้าไม่มีเมนูนี้ แปลว่าเครื่องนี้ติดตั้งแอปไว้แล้ว ดูไอคอน English Fun Game ที่หน้าจอหลักได้เลย</li>`;
+  m.innerHTML = `<div class="instc" role="dialog" aria-label="วิธีติดตั้งแอป"><img src="icons/icon-192.png" alt="" width="72" height="72"><h3>📲 ติดตั้งแอปลงเครื่อง</h3><ol>${steps}</ol>
+    <div class="instl"><input readonly value="${APP_URL}" aria-label="ลิงก์แอป"><button class="gbtn sm" id="instCp">คัดลอกลิงก์</button></div>
+    <button class="gbtn alt" id="instX">ปิด</button></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.id === 'instX') m.remove(); };
+  $('#instCp').onclick = async () => { try { await navigator.clipboard.writeText(APP_URL); $('#instCp').textContent = 'คัดลอกแล้ว ✓'; } catch (e) { m.querySelector('input').select(); } };
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !MOCK) navigator.serviceWorker.register('sw.js').catch(() => {});
 
@@ -211,7 +230,7 @@ function showLogin(tab = 'student') {
   : `<button class="gbtn google full" id="gGoogle" type="button"><svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>เข้าสู่ระบบด้วย Google</button>
     <p class="note">สำหรับคุณครู และนักเรียนที่มีบัญชี Google ของโรงเรียน${isIOS && standalone() ? '<br>ถ้าใช้ iPhone แล้วล็อกอินไม่ได้ ให้เปิดผ่าน Safari แทน' : ''}</p>`}
   <div class="msg" id="gMsg" role="alert"></div>
-  <button class="gbtn alt sm" id="gInstall" type="button" ${installEvt || (isIOS && !standalone()) ? '' : 'hidden'} style="margin-top:6px">📲 ติดตั้งแอปลงเครื่อง</button>`);
+  <button class="gbtn alt sm" id="gInstall" type="button" ${standalone() ? 'hidden' : ''} style="margin-top:6px">📲 ติดตั้งแอปลงเครื่อง</button>`);
   g.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => showLogin(b.dataset.gt));
   const f = $('#gStu');
   if (f) { setTimeout(() => $('#gSid').focus(), 50); f.onsubmit = async e => { e.preventDefault(); const btn = f.querySelector('button'); btn.disabled = true; $('#gMsg').textContent = '';
@@ -285,13 +304,13 @@ function renderAcct() {
   if (!PROFILE) return;
   let a = $('#acct'); if (!a) { a = document.createElement('div'); a.id = 'acct'; document.body.appendChild(a); document.addEventListener('click', e => { if (!a.contains(e.target)) a.classList.remove('open'); }); }
   const teacher = PROFILE.role === 'teacher';
-  a.innerHTML = `<button id="acB" aria-haspopup="true">${teacher ? '👩‍🏫' : '👤'} ${esc(PROFILE.name)}${PROFILE.grade ? ' · ' + GT(PROFILE.grade) : ''}</button>
+  a.innerHTML = `${standalone() ? '' : '<button id="instB" type="button">📲 ติดตั้งแอป</button>'}<button id="acB" aria-haspopup="true">${teacher ? '👩‍🏫' : '👤'} ${esc(PROFILE.name)}${PROFILE.grade ? ' · ' + GT(PROFILE.grade) : ''}</button>
   <div class="menu" role="menu"><div class="who">${teacher ? 'ครู' : 'นักเรียน'}${PROFILE.sid ? ' · รหัส ' + esc(PROFILE.sid) : ''}${PROFILE.email && !PROFILE.sid ? '<br>' + esc(PROFILE.email) : ''}</div>
     ${PROFILE.grade ? `<button data-ac="mygrade">📚 ไปที่ชั้น ${GT(PROFILE.grade)}</button>` : ''}
     ${teacher ? '<button data-ac="teacher">🧑‍🏫 หน้าครู (นักเรียน · คะแนน)</button>' : ''}
-    ${(installEvt || (isIOS && !standalone())) ? '<button data-ac="install">📲 ติดตั้งแอปลงเครื่อง</button>' : ''}
+    ${standalone() ? '' : '<button data-ac="install">📲 ติดตั้งแอปลงเครื่อง</button>'}
     <button data-ac="out">🚪 ออกจากระบบ</button></div>`;
-  $('#acB').onclick = () => a.classList.toggle('open');
+  $('#acB').onclick = () => a.classList.toggle('open'); if ($('#instB')) $('#instB').onclick = doInstall;
   a.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { a.classList.remove('open'); const x = b.dataset.ac;
     if (x === 'out') { if (confirm('ออกจากระบบใช่ไหม?')) B.signOut(); }
     if (x === 'install') doInstall();

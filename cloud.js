@@ -94,12 +94,14 @@ function makeRoom() {
     const subs = {}, unsubs = [], peers = new Map(), peerSubs = []; let myP = {}, hb = null;
     const fireTopic = (topic, data, peer, sameTab) => (subs[topic] || []).forEach(f => f({ topic, data, peer, sameTab, isMe: sameTab }));
     unsubs.push(B.watch(base + '/ev/st', d => { if (d && d.peer !== me && d.at >= t0) fireTopic('st', d.data, d.peer, false); }));
-    unsubs.push(B.watchCol(base + '/ans', ch => ch.forEach(c => { if (c.type === 'added' && c.data.peer !== me && c.data.at >= t0) fireTopic('ans', c.data.data, c.data.peer, false); })));
+    const watched = {}; // event collections (ans, ps, …) are watched only once someone listens to them
+    const watchTopic = topic => { const col = topic.replace(/[^a-z]/g, ''); if (watched[col]) return; watched[col] = 1;
+      unsubs.push(B.watchCol(base + '/' + col, ch => ch.forEach(c => { if (c.type === 'added' && c.data.peer !== me && c.data.at >= t0) fireTopic(topic, c.data.data, c.data.peer, false); }))); };
     const firePeers = (joined = [], left = []) => { const ps = [...peers.values()]; peerSubs.forEach(f => f({ peers: ps, joined, left, updated: [] })); };
     unsubs.push(B.watchCol(base + '/peers', ch => { const j = [], l = []; for (const c of ch) { if (c.id === me) continue; if (c.type === 'removed' || (c.data.at || 0) < Date.now() - 60000) { if (peers.delete(c.id)) l.push(c.id); } else { const isNew = !peers.has(c.id); const p = { peer: c.id, presence: c.data.p || {}, sameTab: false }; peers.set(c.id, p); if (isNew) j.push(p); } } firePeers(j, l); }));
     return {
       emit: async (topic, data) => { const rec = { data: clean(data), peer: me, at: Date.now() }; fireTopic(topic, data, me, true); if (topic === 'st') await B.set(base + '/ev/st', rec, false); else await B.add(base + '/' + topic.replace(/[^a-z]/g, ''), rec); },
-      on: (topic, fn) => { (subs[topic] = subs[topic] || []).push(fn); return () => {}; },
+      on: (topic, fn) => { (subs[topic] = subs[topic] || []).push(fn); if (topic !== 'st') watchTopic(topic); return () => {}; },
       presence: async p => { myP = { ...myP, ...p }; await B.set(base + '/peers/' + me, { p: myP, at: Date.now() }, false); clearInterval(hb); hb = setInterval(() => B.set(base + '/peers/' + me, { p: myP, at: Date.now() }, false).catch(() => {}), 20000); },
       onPeers: fn => { peerSubs.push(fn); setTimeout(() => firePeers([...peers.values()], []), 50); return () => {}; },
       peers: () => [...peers.values()],
@@ -238,7 +240,7 @@ async function onboard(u) {
 }
 
 /* ======================= signed in ======================= */
-const WALLET_KEYS = ['coins', 'owned', 'skin'];
+const WALLET_KEYS = ['coins', 'owned', 'skin', 'acc'];
 const BOARD_RE = /^(board|runboard|arc_boss|arc_sky|arc_snake)([1-6])$/;
 const lsGet = k => { try { return JSON.parse(localStorage.getItem('efg2:' + k)); } catch (e) { return null; } };
 const lsSet = k => v => { try { localStorage.setItem('efg2:' + k, JSON.stringify(v)); } catch (e) {} };
@@ -256,6 +258,7 @@ function enter(p) {
   // school-wide leaderboards mirror into the local keys the game reads
   for (const kind of ['board', 'runboard', 'arc_boss', 'arc_sky', 'arc_snake']) for (let g = 1; g <= 6; g++) { const k = kind + g; boardUnsubs.push(B.watch('boards/' + k, d => { if (d && Array.isArray(d.list)) lsSet(k)(d.list); })); }
   window.__room = makeRoom();
+  boardUnsubs.push(B.watch('config/features', d => { const on = !(d && d.battle === false); document.body.classList.toggle('battle-off', !on); try { localStorage.setItem('efg2:battleOn', JSON.stringify(on)); } catch (e) {} }));
   B.set('users/' + ME.uid, { lastSeen: Date.now() }).catch(() => {});
   started = true; bootFn && bootFn();
   if (p.role === 'student' && p.grade && E) setTimeout(() => { try { E.grade(p.grade); } catch (e) {} }, 0);
@@ -421,11 +424,15 @@ async function tScores() {
 async function tSettings() {
   const t = await B.get('config/teachers') || { emails: [] };
   const body = $('#tdBody');
-  body.innerHTML = `<div class="box"><h3>👩‍🏫 บัญชีครู (Google)</h3><p class="muted" style="margin:0 0 8px">อีเมล Google ในรายการนี้เข้าหน้าครูได้ (ครูคนใหม่ต้องออกจากระบบแล้วเข้าใหม่หนึ่งครั้ง)</p>
+  const feat0 = await B.get('config/features').catch(() => null) || {}, feat = { ...feat0, battle: feat0.battle !== false };
+  body.innerHTML = `<div class="box"><h3>⚡ Quick Answer · แข่งกีฬาสี</h3><p class="muted" style="margin:0 0 8px">ตอนนี้${feat.battle ? '<b class="ok">เปิดอยู่</b> (ทุกเครื่องเห็นปุ่มแข่ง)' : '<b>ซ่อนอยู่</b> (นักเรียนไม่เห็น)'} เปิดเฉพาะวันที่จะใช้แข่งขัน</p>
+    <button class="gbtn sm ${feat.battle ? 'warn' : ''}" id="tdBattle">${feat.battle ? 'ซ่อนโหมดกีฬาสี' : 'เปิดโหมดกีฬาสี'}</button></div>
+    <div class="box"><h3>👩‍🏫 บัญชีครู (Google)</h3><p class="muted" style="margin:0 0 8px">อีเมล Google ในรายการนี้เข้าหน้าครูได้ (ครูคนใหม่ต้องออกจากระบบแล้วเข้าใหม่หนึ่งครั้ง)</p>
     <ul>${t.emails.map(e => `<li style="margin:4px 0">${esc(e)} ${e === (ME.email || '').toLowerCase() ? '<span class="muted">(คุณ)</span>' : `<button class="gbtn sm warn" data-rm="${esc(e)}">ลบ</button>`}</li>`).join('')}</ul>
     <div class="bar"><input id="tdEm" type="email" placeholder="อีเมล Google ของครู" style="max-width:360px;font-size:16px"><button class="gbtn sm" id="tdAddEm">เพิ่มครู</button></div></div>
     <div class="box"><h3>🔗 ลิงก์แอปสำหรับนักเรียน</h3><p><code id="tdUrl">${esc(APP_URL)}</code> <button class="gbtn sm alt" id="tdCopy">คัดลอก</button></p>
     <p class="muted">นักเรียนเปิดลิงก์นี้ แล้วกด "ติดตั้งแอป" (Android / คอมพิวเตอร์) หรือ "แชร์ → เพิ่มไปยังหน้าจอโฮม" (iPhone)</p></div>`;
+  $('#tdBattle').onclick = async () => { await B.set('config/features', { battle: !feat.battle }); tSettings(); };
   body.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await B.set('config/teachers', { emails: t.emails.filter(e => e !== b.dataset.rm) }, false); tSettings(); });
   $('#tdAddEm').onclick = async () => { const e = $('#tdEm').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(e)) return alert('ใส่อีเมลให้ถูกต้อง'); if (!t.emails.includes(e)) await B.set('config/teachers', { emails: [...t.emails, e] }, false); tSettings(); };
   $('#tdCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(APP_URL); $('#tdCopy').textContent = 'คัดลอกแล้ว ✓'; };

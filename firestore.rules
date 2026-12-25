@@ -34,6 +34,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
       allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
     }
+    match /config/features { allow read: if signedIn(); allow write: if isTeacher(); }
     match /boards/{key} { allow read, write: if signedIn(); }
     match /rooms/{room} { allow read, write: if signedIn(); }
     match /rooms/{room}/{rest=**} { allow read, write: if signedIn(); }

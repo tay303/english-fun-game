@@ -1,7 +1,7 @@
 /* English Fun Game service worker: works offline after the first visit. */
-const VER = 'efg-efee1b6a45';
+const VER = 'efg-b06d1a426b';
 const SHELL = ['./', 'index.html', 'cloud.js', 'firebase-config.js', 'vendor/fb.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
-const HEAVY = ['audio/all.mp3', 'vendor/three-bundle.js', 'vendor/models.js'];
+const HEAVY = ['audio/all.mp3', 'vendor/three-bundle.js', "models/Parasaurolophus.glb", "models/RobotExpressive.glb", "models/Stegosaurus.glb", "models/TRex.glb", "models/Triceratops.glb", "models/Velociraptor.glb"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k.startsWith('efg-')).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(() => caches.open(VER)).then(c => c.addAll(HEAVY).catch(() => {}))); });
 self.addEventListener('fetch', e => {

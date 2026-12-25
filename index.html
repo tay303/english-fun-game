@@ -154,6 +154,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #2b2350;outline-offse
 .dh{display:flex;flex-direction:column;font-weight:700;font-size:clamp(18px,2.6vw,24px)}.dh small{font-weight:500;font-size:.8em}
 .dmid{display:flex;align-items:center;gap:10px;margin:6px 0}.dmid .m{width:clamp(80px,12vw,120px)}
 .dst{background:rgba(255,255,255,.8);border-radius:99px;padding:4px 14px;font-weight:600;font-size:clamp(14px,1.8vw,18px)}
+.dwl{font-weight:600;font-size:clamp(14px,1.8vw,18px);line-height:1}
 .dsc{font:clamp(54px,9vw,96px)/1 Bangers,Mitr;letter-spacing:2px;color:#2b2350;text-shadow:0 4px 0 rgba(255,255,255,.7)}
 .dhe{font-size:clamp(22px,3vw,32px);color:#e0357a;letter-spacing:3px}
 .dstat{display:flex;gap:14px;font-size:clamp(16px,2.2vw,22px);margin-top:6px}.dstat span{background:rgba(255,255,255,.7);border-radius:14px;padding:2px 12px}
@@ -982,6 +983,7 @@ const NOROOM = `<div class="panel" style="text-align:center"><div style="font-si
    and sends a small progress report every second; the big screen shows both players live. */
 const DUEL_G = { quiz: ['⚡', 'Quick Answer', 'ตอบคำถามพร้อมกัน'], run: ['🏃', 'Word Runner', 'วิ่ง หลบ เก็บคำ'], boss: ['🤖', 'Robo Boss', 'ตอบให้ถูกเพื่อยิงบอส'], sky: ['🦘', 'Sky Jumper', 'กระโดดขึ้นตึกให้สูงสุด'], snake: ['🐍', 'Neon Snake', 'งูกินคำที่ถูก'] };
 const isDuel = k => k && k !== 'quiz' && DUEL_G[k];
+const duelCmp = (a, b) => (a.right - b.right) || (a.score - b.score); // most words answered right wins; points break a tie
 let MATCH = null;
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 /* ----- big screen ----- */
@@ -996,10 +998,10 @@ function duelStart() {
       <div class="dh"><span>${t === 'Y' ? '🟡' : '🩷'} ${esc(st.names[t === 'Y' ? 0 : 1])}</span><small>👤 ${esc(MH.seats[t] ? MH.seats[t].name : '')}</small></div>
       <div class="dbody"><div class="dscr wait" id="dscr${t}"><video id="dv${t}" autoplay playsinline muted></video><img id="dimg${t}" alt="หน้าจอผู้เล่น"><div class="dwait">📡<br>กำลังเชื่อมต่อ<br>ภาพหน้าจอ…</div><span class="live">● LIVE</span></div>
       <div class="dside"><div class="dmid"><div class="m" id="dm${t}">${mascot(TEAM_M(t), 'idle')}</div></div><div class="dst" id="dst${t}">⏳ กำลังโหลดเกม…</div>
-      <div class="dsc" id="dsc${t}">0</div><div class="dhe" id="dhe${t}">❤❤❤</div>
-      <div class="dstat"><span>✅ <b id="dr${t}">0</b></span><span>❌ <b id="dw${t}">0</b></span><span>🪙 <b id="dc${t}">0</b></span></div>
+      <div class="dwl">✅ ตอบถูก</div><div class="dsc" id="dsc${t}">0</div><div class="dwl">คำ</div><div class="dhe" id="dhe${t}">❤❤❤</div>
+      <div class="dstat"><span>⭐ <b id="dr${t}">0</b></span><span>❌ <b id="dw${t}">0</b></span><span>🪙 <b id="dc${t}">0</b></span></div>
       <div class="dinfo" id="di${t}">&nbsp;</div></div></div><div class="dfx" id="dfx${t}"></div></div>`).join('')}</div>
-    <div class="keys">${ic} ${nm}: ผู้เล่นเล่นบนเครื่องของตัวเอง · จอนี้แสดงคะแนนสด · จบเมื่อทั้งคู่แพ้ หรือครบ ${st.dmin || 3} นาที · คะแนนสูงกว่าชนะ</div>`;
+    <div class="keys">${ic} ${nm}: ผู้เล่นเล่นบนเครื่องของตัวเอง · จอนี้แสดงคะแนนสด · จบเมื่อทั้งคู่แพ้ หรือครบ ${st.dmin || 3} นาที · <b>ใครตอบคำศัพท์ถูกมากกว่าชนะ</b> (เท่ากันดูคะแนน)</div>`;
   viewReset(); show('play', true); sfx.lock(); mhSend();
   clearInterval(MH.div); MH.div = setInterval(duelTick, 250);
 }
@@ -1019,10 +1021,10 @@ function duelPs(x) {
   duelPaint(t); if (!game.ps.Y.alive && !game.ps.P.alive) duelEnd();
 }
 function duelPaint(t) {
-  const p = game.ps[t]; $('#dsc' + t).textContent = p.score; $('#dhe' + t).textContent = '❤'.repeat(Math.max(0, p.hearts)) + '♡'.repeat(Math.max(0, 3 - p.hearts));
-  $('#dr' + t).textContent = p.right; $('#dw' + t).textContent = p.wrong; $('#dc' + t).textContent = p.coins; $('#di' + t).textContent = p.info || ' ';
-  const a = game.ps.Y.score, b = game.ps.P.score, yw = a + b ? 15 + 70 * a / (a + b) : 50; $('#tugY').style.width = yw + '%'; $('#tugP').style.width = (100 - yw) + '%';
-  ['Y', 'P'].forEach(k => $('#dp' + k).classList.toggle('lead', game.ps[k].score > game.ps[k === 'Y' ? 'P' : 'Y'].score));
+  const p = game.ps[t]; $('#dsc' + t).textContent = p.right; $('#dhe' + t).textContent = '❤'.repeat(Math.max(0, p.hearts)) + '♡'.repeat(Math.max(0, 3 - p.hearts));
+  $('#dr' + t).textContent = p.score; $('#dw' + t).textContent = p.wrong; $('#dc' + t).textContent = p.coins; $('#di' + t).textContent = p.info || ' ';
+  const a = game.ps.Y.right, b = game.ps.P.right, yw = a + b ? 15 + 70 * a / (a + b) : 50; $('#tugY').style.width = yw + '%'; $('#tugP').style.width = (100 - yw) + '%';
+  ['Y', 'P'].forEach(k => $('#dp' + k).classList.toggle('lead', duelCmp(game.ps[k], game.ps[k === 'Y' ? 'P' : 'Y']) > 0));
 }
 function duelTick() {
   if (!game || !game.duel) return clearInterval(MH && MH.div);
@@ -1038,10 +1040,10 @@ function duelTick() {
 function duelEnd() {
   if (!game || !game.duel || game.phase === 'dend') return;
   clearInterval(MH.div); game.phase = 'dend'; stopAll(); setTimeout(viewReset, 1000);
-  const y = game.ps.Y.score, p = game.ps.P.score, w = y > p ? 'Y' : p > y ? 'P' : null; game.winner = w; game.kind = 'battle';
+  const c_ = duelCmp(game.ps.Y, game.ps.P), w = c_ > 0 ? 'Y' : c_ < 0 ? 'P' : null; game.winner = w; game.kind = 'battle';
   mhSend(); show('done');
   const card = t => { const s = game.ps[t]; return `<div style="background:var(--${t})"><div class="crown">${w === t ? '👑' : w === null ? '🤝' : ''}</div><div class="m">${w === t ? heroine('joy') : mascot(TEAM_M(t), w ? 'sad' : 'joy')}</div>
-    <div style="font-size:22px;font-weight:600">${t === 'Y' ? '🟡' : '🩷'} ${esc(st.names[t === 'Y' ? 0 : 1])} · 👤 ${esc(MH.seats[t] ? MH.seats[t].name : '')}</div><div class="s">${s.score}</div><div>✅ ถูก ${s.right} · ❌ ผิด ${s.wrong}${s.info ? ' · ' + esc(s.info) : ''}</div></div>`; };
+    <div style="font-size:22px;font-weight:600">${t === 'Y' ? '🟡' : '🩷'} ${esc(st.names[t === 'Y' ? 0 : 1])} · 👤 ${esc(MH.seats[t] ? MH.seats[t].name : '')}</div><div class="s">${s.right} <small style="font-size:.4em">คำ</small></div><div>✅ ตอบถูก ${s.right} คำ · ❌ ผิด ${s.wrong} · ⭐ ${s.score} คะแนน${s.info ? ' · ' + esc(s.info) : ''}</div></div>`; };
   S.done.innerHTML = `<div class="panel" style="text-align:center"><div style="font-size:clamp(28px,6vw,46px);font-weight:600;line-height:1.1">${w ? `🏆 ทีม${esc(st.names[w === 'Y' ? 0 : 1])} ชนะ!` : '🤝 เสมอกัน!'}</div>
     <div class="qat" style="margin-top:6px">${DUEL_G[game.game][0]} ${DUEL_G[game.game][1]} · ${esc(G[st.g].title)}</div>
     <div class="win">${card('Y')}${card('P')}</div>
@@ -1074,7 +1076,7 @@ async function duelPhoneStart(d) {
 }
 function duelVs(d) {
   const el = $('#hVs'); if (!el || !MATCH) return; const o = PH.team === 'Y' ? 'P' : 'Y', s = d.dps && d.dps[o];
-  el.innerHTML = `${o === 'Y' ? '🟡' : '🩷'} ${esc(d.seats && d.seats[o] ? d.seats[o].name : 'เพื่อน')} <b>${s ? s.score : 0}</b>${s && !s.alive ? ' 🏁' : ''}${d.left != null ? ` · ⏱ ${mmss(d.left)}` : ''}`;
+  el.innerHTML = `${o === 'Y' ? '🟡' : '🩷'} ${esc(d.seats && d.seats[o] ? d.seats[o].name : 'เพื่อน')} ✅ <b>${s ? s.right || 0 : 0}</b> คำ${s && !s.alive ? ' 🏁' : ''}${d.left != null ? ` · ⏱ ${mmss(d.left)}` : ''}`;
 }
 function duelLocalOver() { // called by the game's own game-over
   if (!MATCH) return; MATCH.done = true; duelSend(true);
@@ -1082,17 +1084,17 @@ function duelLocalOver() { // called by the game's own game-over
 function duelWaitScreen() {
   if (!MATCH || MATCH.shown) return; const s = duelState() || { score: 0 };
   ROV.classList.remove('side');
-  ROV.innerHTML = `<div class="comic menu"><h2>FINISH!</h2><div style="font:clamp(44px,9vw,72px)/1 Bangers;letter-spacing:2px">${s.score}</div><h3>ส่งคะแนนแล้ว · รอเพื่อนเล่นให้จบ…</h3><div class="m" style="width:140px;margin:0 auto">${mascot(TEAM_M(PH.team), 'wait')}</div></div>`;
+  ROV.innerHTML = `<div class="comic menu"><h2>FINISH!</h2><div style="font:clamp(44px,9vw,72px)/1 Bangers;letter-spacing:2px">✅ ${s.right || 0} คำ</div><h3>ส่งผลแล้ว · รอเพื่อนเล่นให้จบ…</h3><div class="m" style="width:140px;margin:0 auto">${mascot(TEAM_M(PH.team), 'wait')}</div></div>`;
   ROV.classList.remove('hide');
 }
 function duelPhoneEnd(d) {
   if (!MATCH) return;
   if (!MATCH.done) { MATCH.done = true; if (R && R.mode !== 'over' && R.mode !== 'menu') gameOver(); else if (ARC && ARC.mode !== 'over' && ARC.mode !== 'menu') arcOver(); duelSend(true); }
   if (d.ph !== 'dend' || MATCH.shown) return; MATCH.shown = true; clearInterval(MATCH.iv); setTimeout(castStop, 1500);
-  const me = PH.team, o = me === 'Y' ? 'P' : 'Y', a = d.dps[me].score, b = d.dps[o].score, win = d.winner === me, tie = !d.winner;
+  const me = PH.team, o = me === 'Y' ? 'P' : 'Y', a = d.dps[me].right || 0, b = d.dps[o].right || 0, win = d.winner === me, tie = !d.winner;
   ROV.classList.remove('side');
   ROV.innerHTML = `<div class="comic menu"><h2>${win ? 'YOU WIN!' : tie ? 'DRAW!' : 'GOOD GAME!'}</h2><div style="width:150px;margin:0 auto">${win ? heroine('joy') : mascot(TEAM_M(me), tie ? 'joy' : 'sad')}</div>
-    <h3>${win ? 'ทีมเราชนะ! 🎉' : tie ? 'เสมอกัน!' : 'สู้ใหม่รอบหน้านะ!'}</h3><div style="font:clamp(40px,9vw,64px)/1 Bangers;letter-spacing:2px">${a} : ${b}</div>
+    <h3>${win ? 'ทีมเราชนะ! 🎉' : tie ? 'เสมอกัน!' : 'สู้ใหม่รอบหน้านะ!'}</h3><div style="font:clamp(40px,9vw,64px)/1 Bangers;letter-spacing:2px">${a} : ${b}</div><div style="font-size:16px">คำศัพท์ที่ตอบถูก (เรา : เพื่อน)</div>
     <div style="font-size:15px">ถ้าครูกด "แข่งอีกรอบ" จะกลับไปห้องรอเอง</div><div class="act"><button class="btn alt" id="phQuit">ออกจากห้อง</button></div></div>`;
   ROV.classList.remove('hide'); if (win) { sfx.win(); confetti([me === 'Y' ? '#FFC81E' : '#FF6FB1', '#fff']); }
 }
@@ -1152,7 +1154,7 @@ function castCompose() {
   c.fillStyle = 'rgba(20,14,50,.78)'; c.fillRect(0, 0, W, 34); c.fillStyle = col; c.fillRect(0, 34, W, 4);
   c.font = '600 17px Mitr, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.textAlign = 'left';
   c.fillText('❤'.repeat(Math.max(0, s.hearts || 0)) + '♡'.repeat(Math.max(0, 3 - (s.hearts || 0))), 8, 18);
-  c.textAlign = 'right'; c.fillStyle = '#ffe066'; c.font = '700 20px Mitr, sans-serif'; c.fillText(String(s.score || 0), W - 8, 18);
+  c.textAlign = 'right'; c.fillStyle = '#ffe066'; c.font = '700 18px Mitr, sans-serif'; c.fillText('✅ ' + (s.right || 0) + ' คำ', W - 8, 18);
   // question card (the question pops up as page elements, not in the 3D picture, so redraw it here)
   const q = castQuestion();
   if (q && (q.body || q.opts.length)) {
@@ -1293,7 +1295,7 @@ function hostLobbyRender() {
   const go = $('#mhGo'); go.disabled = !bothReady();
   go.textContent = bothReady() ? 'เริ่มแข่ง! 🏁' : `รอผู้เล่นกดพร้อม (${n}/2)`;
   $('#qaCnt').innerHTML = `👥 ผู้เล่นเข้ามาแล้ว <b>${np}/2</b> คน`;
-  $('#qaW').textContent = (isDuel(MH.game) ? `${gnm}: แต่ละคนเล่นบนเครื่องตัวเอง จอนี้โชว์คะแนนสดของทั้งคู่ · แข่ง ${st.dmin || 3} นาที คะแนนสูงกว่าชนะ` : `${st.n} ข้อ · ข้อละ ${d.seconds} วินาที · ตอบถูกได้ 500–1000 คะแนน ยิ่งเร็วยิ่งได้มาก`) + (MH.watchers ? ` · มีอีก ${MH.watchers} เครื่องรอดูอยู่ในห้อง` : '');
+  $('#qaW').textContent = (isDuel(MH.game) ? `${gnm}: แต่ละคนเล่นบนเครื่องตัวเอง จอนี้โชว์คะแนนสดของทั้งคู่ · แข่ง ${st.dmin || 3} นาที ใครตอบคำศัพท์ถูกมากกว่าชนะ` : `${st.n} ข้อ · ข้อละ ${d.seconds} วินาที · ตอบถูกได้ 500–1000 คะแนน ยิ่งเร็วยิ่งได้มาก`) + (MH.watchers ? ` · มีอีก ${MH.watchers} เครื่องรอดูอยู่ในห้อง` : '');
   show('setup');
 }
 function hostKick(t) { const s = MH && MH.seats[t]; if (!s) return; MH.block[s.id] = 1; MH.seats[t] = null; seatCalc(); }
@@ -1302,7 +1304,7 @@ function mhSend() {
   if (!MH || !game || !game.remote) return;
   const seats = {}; for (const t of ['Y', 'P']) { const s = MH.seats[t]; seats[t] = s ? { id: s.id, name: s.name, ready: s.ready } : null; }
   const d = { v: 2, ph: game.phase === 'lobby' ? 'lobby' : game.phase, g: st.g, gt: G[st.g].title, names: st.names, seats, block: Object.keys(MH.block), code: MH.code, game: MH.game };
-  if (game.duel) { d.dps = {}; for (const t of ['Y', 'P']) d.dps[t] = { score: game.ps[t].score, alive: game.ps[t].alive }; d.left = Math.max(0, game.t0 + (st.dmin || 3) * 60000 - Date.now()); d.winner = game.winner || null; }
+  if (game.duel) { d.dps = {}; for (const t of ['Y', 'P']) d.dps[t] = { score: game.ps[t].score, right: game.ps[t].right, alive: game.ps[t].alive }; d.left = Math.max(0, game.t0 + (st.dmin || 3) * 60000 - Date.now()); d.winner = game.winner || null; }
   if (game.qs) {
     const q = game.qs[game.i]; Object.assign(d, { qi: game.i, n: game.qs.length, sc: game.score, sec: game.sec });
     if (game.phase === 'q') Object.assign(d, { q: strip(q), left: Math.max(0, game.sec * 1000 - (performance.now() - game.t0)), ans: { Y: game.ans.Y !== null, P: game.ans.P !== null } });

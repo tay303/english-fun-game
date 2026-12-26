@@ -230,6 +230,38 @@ button:focus-visible,input:focus-visible{outline:4px solid #2b2350;outline-offse
 .dwords span:first-child{box-shadow:0 0 0 3px #22c55e}
 @media (max-width:640px){.wxs{grid-template-columns:1fr}.wvs{display:none}}
 </style>
+<style>
+/* 📺 match view: two big live screens, information inside each screen */
+body.duelview header,body.duelview .top,body.duelview #acct{display:none!important}
+body.duelview{background:linear-gradient(90deg,var(--Y) 0 50%,var(--P) 50% 100%)}
+body.duelview main{max-width:none!important;padding:8px 12px!important}
+.dtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dtug{flex:1;display:flex;align-items:center;gap:10px;min-width:200px;font:700 22px Mitr;background:rgba(255,255,255,.85);border-radius:99px;padding:4px 14px}.dtug .tug{flex:1;margin:0;height:16px;border:2px solid #2b2350;border-radius:99px;overflow:hidden}.dtug .tug .p{background:#ff4fa3}.dtug .tug .y{background:#ffb800}
+.dstage{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:10px}
+.dtile{position:relative;flex:none;border-radius:22px;padding:6px;transition:box-shadow .3s}
+.dtile.Y{background:#ffb800;box-shadow:0 0 0 4px #fff,0 8px 0 rgba(0,0,0,.18)}.dtile.P{background:#ff4fa3;box-shadow:0 0 0 4px #fff,0 8px 0 rgba(0,0,0,.18)}
+.dtile.lead{box-shadow:0 0 0 4px #fff,0 0 0 10px #22c55e,0 0 30px #22c55e}
+.dtile.hit{animation:lshk .4s 2}
+.dtile .dscr{position:absolute;inset:6px;height:auto;aspect-ratio:auto;border-radius:16px;box-shadow:none}
+.dtile .dscr video,.dtile .dscr img{object-fit:cover}
+.dov{position:absolute;z-index:3;pointer-events:none}.dov.tl{top:10px;left:10px}.dov.tr{top:10px;right:10px}.dov.bl{bottom:10px;left:10px}.dov.br{bottom:10px;right:10px}
+.dbadge{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);border-radius:99px;padding:4px 14px 4px 4px;color:#2b2350;box-shadow:0 3px 0 rgba(0,0,0,.25);position:relative}
+.dtile.Y .dbadge{border:3px solid #ffb800}.dtile.P .dbadge{border:3px solid #ff4fa3}
+.dbadge .m{width:44px;height:44px;border-radius:50%;overflow:hidden;background:#fff}.dbadge .m svg{width:100%;height:100%}
+.dbadge b{display:block;font-size:clamp(14px,1.5vw,18px);line-height:1.1}.dbadge small{display:block;font-size:clamp(12px,1.2vw,14px)}
+.dbadge .crown{position:absolute;top:-20px;left:8px;font-size:24px;display:none}.dtile.lead .dbadge .crown{display:block}
+.dcount{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.95);border-radius:18px;padding:2px 14px 4px;box-shadow:0 3px 0 rgba(0,0,0,.25);color:#2b2350}
+.dtile.Y .dcount{border:3px solid #ffb800}.dtile.P .dcount{border:3px solid #ff4fa3}
+.dcount b{font:700 clamp(34px,4.4vw,60px)/1 Bangers,Mitr}.dcount small{font-weight:600;font-size:13px}
+.dcount.bump{animation:bump .5s cubic-bezier(.3,1.8,.5,1)}@keyframes bump{40%{transform:scale(1.35)}}
+.dhe{font-size:clamp(20px,2.4vw,30px);color:#ff2e63;text-shadow:0 0 4px #fff,0 0 2px #fff;letter-spacing:2px}
+.dmini{background:rgba(20,14,50,.7);color:#ffe066;border-radius:99px;padding:3px 12px;font-weight:600;font-size:15px}
+.dfin{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;background:rgba(20,14,50,.55);color:#ffe066;font:700 clamp(22px,2.6vw,34px) Mitr;border-radius:16px;text-align:center}
+.dtile.fin .dfin{display:flex}
+.dtile .dfx{position:absolute;inset:0;z-index:5;pointer-events:none}.dtile .dpop{top:42%}
+.dtile .live{bottom:auto;top:62px;left:12px}
+@media (max-width:700px){.dbadge .m{width:32px;height:32px}.dov.br{display:none}}
+</style>
 </head>
 <body>
 
@@ -703,7 +735,7 @@ function boardHTML(g, hi) {
   return `<div class="board"><b>🏆 คะแนนสูงสุด ${G[g].title} (เครื่องนี้)</b><ol>${b.map((r, i) => `<li class="${r.id === hi ? 'me' : ''}"><span>${['🥇','🥈','🥉'][i] || (i + 1) + '.'} ${esc(r.name)}</span><span>${esc(MODE_TH[r.mode] || '')}</span><b>${r.right}/${r.total}</b></li>`).join('')}</ol><button class="chip" id="clrb" style="font-size:13px">ล้างตารางคะแนน</button></div>`;
 }
 function addBoard(g, rec) { try { window.__onResult && window.__onResult({ g, mode: rec.mode, right: rec.right, total: rec.total, id: rec.id }); } catch (e) {} const b = store.get('board' + g) || []; b.push(rec); b.sort((x, y) => y.right / y.total - x.right / x.total || y.right - x.right || x.id - y.id); store.set('board' + g, b.slice(0, 10)); }
-function show(n, battle = false) { for (const k in S) S[k].classList.toggle('hide', k !== n); $('#run').classList.add('hide'); document.body.classList.remove('inrun'); if (typeof rafId !== 'undefined') { cancelAnimationFrame(rafId); clearInterval(beatId); arcStop(); } document.body.classList.toggle('inbattle', battle); window.scrollTo({ top: 0 }); }
+function show(n, battle = false) { document.body.classList.remove('duelview'); for (const k in S) S[k].classList.toggle('hide', k !== n); $('#run').classList.add('hide'); document.body.classList.remove('inrun'); if (typeof rafId !== 'undefined') { cancelAnimationFrame(rafId); clearInterval(beatId); arcStop(); } document.body.classList.toggle('inbattle', battle); window.scrollTo({ top: 0 }); }
 window.claude?.hot?.snapshot?.(() => ({ g: st.g, n: st.n, names: st.names }));
 let timerId, game;
 function stopAll() { try { lessonStop(); } catch (e) {} clearInterval(timerId); player.pause(); try { speechSynthesis.cancel(); } catch (e) {} }
@@ -1034,42 +1066,54 @@ let MATCH = null;
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 /* ----- big screen ----- */
 function duelStart() {
-  const d = G[st.g], lim = (st.dmin || 3) * 60000, blank = () => ({ score: 0, hearts: 3, right: 0, wrong: 0, coins: 0, info: '', alive: true, seen: Date.now(), started: false });
+  const d = G[st.g], lim = (st.dmin || 3) * 60000, blank = () => ({ score: 0, hearts: 3, right: 0, wrong: 0, coins: 0, info: '', alive: true, seen: Date.now(), started: false, words: [], last: '' });
   game = { remote: true, duel: true, kind: 'duel', game: MH.game, phase: 'duel', t0: Date.now(), endAt: Date.now() + lim + 8000, ps: { Y: blank(), P: blank() } };
   S.play.style.setProperty('--gc', d.color); S.done.style.setProperty('--gc', d.color);
   const [ic, nm] = DUEL_G[MH.game];
-  S.play.innerHTML = `<div class="bar"><button class="back" id="quit">✕ ออก</button><span class="pill">${ic} ${nm} · ${esc(d.title)}</span><span class="pill dclock" id="dClock">⏱ ${mmss(lim)}</span></div>
-    <div class="tug" style="margin-top:10px"><i class="y" id="tugY" style="width:50%"></i><i class="p" id="tugP" style="width:50%"></i></div>
-    <div class="duel">${['Y', 'P'].map(t => `<div class="dpan ${t}" id="dp${t}">
-      <div class="dh"><span>${t === 'Y' ? '🟡' : '🩷'} ${esc(st.names[t === 'Y' ? 0 : 1])}</span><small>👤 ${esc(MH.seats[t] ? MH.seats[t].name : '')}</small></div>
-      <div class="dbody"><div class="dscr wait" id="dscr${t}"><video id="dv${t}" autoplay playsinline muted></video><img id="dimg${t}" alt="หน้าจอผู้เล่น"><div class="dwait">📡<br>กำลังเชื่อมต่อ<br>ภาพหน้าจอ…</div><span class="live">● LIVE</span></div>
-      <div class="dside"><div class="dmid"><div class="m" id="dm${t}">${mascot(TEAM_M(t), 'idle')}</div></div><div class="dst" id="dst${t}">⏳ กำลังโหลดเกม…</div>
-      <div class="dwl">✅ ตอบถูก</div><div class="dsc" id="dsc${t}">0</div><div class="dwl">คำ</div><div class="dhe" id="dhe${t}">❤❤❤</div>
-      <div class="dstat"><span>⭐ <b id="dr${t}">0</b></span><span>❌ <b id="dw${t}">0</b></span><span>🪙 <b id="dc${t}">0</b></span></div>
-      <div class="dinfo" id="di${t}">&nbsp;</div><div class="dwords" id="dwd${t}"></div></div></div><div class="dfx" id="dfx${t}"></div></div>`).join('')}</div>
-    <div class="keys">${ic} ${nm}: ผู้เล่นเล่นบนเครื่องของตัวเอง · จอนี้แสดงคะแนนสด · จบเมื่อทั้งคู่แพ้ หรือครบ ${st.dmin || 3} นาที · <b>ใครตอบคำศัพท์ถูกมากกว่าชนะ</b> (เท่ากันดูคะแนน)</div>`;
-  viewReset(); show('play', true); sfx.lock(); mhSend();
+  // Big screen: two large live game screens; all the information sits inside each screen
+  S.play.innerHTML = `<div class="dtop"><button class="back" id="quit">✕ ออก</button><span class="pill">${ic} ${nm} · ${esc(d.title)}</span>
+      <div class="dtug"><span>🟡 <b id="tnY">0</b></span><div class="tug"><i class="y" id="tugY" style="width:50%"></i><i class="p" id="tugP" style="width:50%"></i></div><span><b id="tnP">0</b> 🩷</span></div>
+      <span class="pill dclock" id="dClock">⏱ ${mmss(lim)}</span></div>
+    <div class="dstage" id="dStage">${['Y', 'P'].map(t => `<div class="dtile ${t}" id="dp${t}"><div class="dscr wait" id="dscr${t}">
+      <video id="dv${t}" autoplay playsinline muted></video><img id="dimg${t}" alt="หน้าจอผู้เล่น"><div class="dwait">📡<br>กำลังเชื่อมต่อ<br>ภาพหน้าจอ…</div>
+      <div class="dov tl"><div class="dbadge"><div class="m" id="dm${t}">${mascot(TEAM_M(t), 'idle')}</div><div><b>${esc(st.names[t === 'Y' ? 0 : 1])}</b><small>👤 ${esc(MH.seats[t] ? MH.seats[t].name : '')}</small></div><span class="crown">👑</span></div></div>
+      <div class="dov tr"><div class="dcount"><b id="dsc${t}">0</b><small>คำ ✅</small></div></div>
+      <div class="dov bl"><span class="dhe" id="dhe${t}">❤❤❤</span></div>
+      <div class="dov br"><span class="dmini">⭐ <b id="dr${t}">0</b></span></div>
+      <div class="dfin" id="dst${t}">🏁 จบแล้ว · รอเพื่อน</div><div class="dfx" id="dfx${t}"></div><span class="live">● LIVE</span></div></div>`).join('')}</div>`;
+  viewReset(); show('play', true); document.body.classList.add('duelview'); sfx.lock(); mhSend();
+  ['Y', 'P'].forEach(t => { const v = $('#dv' + t), im = $('#dimg' + t); v.addEventListener('resize', () => tileAspect(t, v.videoWidth, v.videoHeight)); v.addEventListener('loadedmetadata', () => tileAspect(t, v.videoWidth, v.videoHeight)); im.addEventListener('load', () => tileAspect(t, im.naturalWidth, im.naturalHeight)); });
+  duelLayout(); window.removeEventListener('resize', duelLayout); window.addEventListener('resize', duelLayout);
   clearInterval(MH.div); MH.div = setInterval(duelTick, 250);
+}
+const TILE_AR = { Y: 9 / 16, P: 9 / 16 };
+function tileAspect(t, w, h) { if (!w || !h) return; const a = w / h; if (Math.abs(a - TILE_AR[t]) > .01) { TILE_AR[t] = a; duelLayout(); } }
+function duelLayout() { // fit both screens as large as possible, keeping each one's real shape (phone = tall, computer = wide)
+  const st_ = $('#dStage'); if (!st_) return; const W = st_.clientWidth, H = Math.max(240, innerHeight - st_.getBoundingClientRect().top - 12), gap = 14;
+  const fit = h => ['Y', 'P'].reduce((sum, t) => sum + h * TILE_AR[t], 0) + gap;
+  let h = H; if (fit(h) > W) h = (W - gap) / (TILE_AR.Y + TILE_AR.P);
+  for (const t of ['Y', 'P']) { const el = $('#dp' + t); if (el) { el.style.height = Math.floor(h) + 'px'; el.style.width = Math.floor(h * TILE_AR[t]) + 'px'; } }
 }
 function duelPs(x) {
   if (!game || !game.duel || (game.phase !== 'duel' && game.phase !== 'dstop')) return;
   const t = x.team, s = MH.seats[t], p = game.ps[t]; if (!s || x.id !== s.id || !p) return;
   const prev = { ...p }; Object.assign(p, { score: Math.max(0, x.score | 0), hearts: x.hearts | 0, right: x.right | 0, wrong: x.wrong | 0, coins: x.coins | 0, info: String(x.info || '').slice(0, 40), alive: x.alive !== false, seen: Date.now(), started: true, words: Array.isArray(x.words) ? x.words.slice(-40).map(w => String(w).slice(0, 24)) : p.words || [], last: String(x.last || '').slice(0, 24) });
-  const fx = (txt, cls) => { const el = $('#dfx' + t); if (!el) return; const b = document.createElement('div'); b.className = 'dpop ' + cls; b.textContent = txt; el.appendChild(b); setTimeout(() => b.remove(), 1600); };
-  const mood = (m, txt) => { $('#dm' + t).innerHTML = mascot(TEAM_M(t), m); if (txt) $('#dst' + t).textContent = txt; };
-  if (!p.alive && prev.alive) { mood('sad', '🏁 จบเกมแล้ว · รอเพื่อน'); $('#dp' + t).classList.add('fin'); sfx.no(); }
+  const fx = (txt, cls) => { const el = $('#dfx' + t); if (!el) return; const b = document.createElement('div'); b.className = 'dpop ' + cls; b.textContent = txt; el.appendChild(b); setTimeout(() => b.remove(), 1700); };
+  const mood = m => { $('#dm' + t).innerHTML = mascot(TEAM_M(t), m); };
+  const tile = $('#dp' + t);
+  if (!p.alive && prev.alive) { mood('sad'); tile.classList.add('fin'); sfx.no(); }
   else if (p.alive) {
-    if (p.right > prev.right) { mood('joy', '🏃 กำลังเล่น'); fx('✅ ' + (p.last || 'ตอบถูก!'), 'ok'); }
-    else if (p.wrong > prev.wrong) { mood('sad', '🏃 กำลังเล่น'); fx('❌ ตอบผิด', 'bad'); }
-    else if (p.hearts < prev.hearts) { mood('angry', '🏃 กำลังเล่น'); fx('💥 โดน!', 'bad'); $('#dp' + t).classList.remove('hit'); void $('#dp' + t).offsetWidth; $('#dp' + t).classList.add('hit'); }
-    else if (!prev.started) mood('idle', '🏃 กำลังเล่น');
+    if (p.right > prev.right) { mood('joy'); fx('✅ ' + (p.last || 'ตอบถูก!'), 'ok'); const c = $('#dsc' + t).parentNode; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+    else if (p.wrong > prev.wrong) { mood('sad'); fx('❌ ตอบผิด', 'bad'); }
+    else if (p.hearts < prev.hearts) { mood('angry'); fx('💥 โดน!', 'bad'); tile.classList.remove('hit'); void tile.offsetWidth; tile.classList.add('hit'); }
   }
   duelPaint(t); if (!game.ps.Y.alive && !game.ps.P.alive) duelEnd();
 }
 function duelPaint(t) {
   const p = game.ps[t]; $('#dsc' + t).textContent = p.right; $('#dhe' + t).textContent = '❤'.repeat(Math.max(0, p.hearts)) + '♡'.repeat(Math.max(0, 3 - p.hearts));
-  $('#dr' + t).textContent = p.score; $('#dw' + t).textContent = p.wrong; const wd = $('#dwd' + t); if (wd) wd.innerHTML = (p.words || []).slice(-4).reverse().map(x => `<span>${esc(x)}</span>`).join(''); $('#dc' + t).textContent = p.coins; $('#di' + t).textContent = p.info || ' ';
+  $('#dr' + t).textContent = p.score;
   const a = game.ps.Y.right, b = game.ps.P.right, yw = a + b ? 15 + 70 * a / (a + b) : 50; $('#tugY').style.width = yw + '%'; $('#tugP').style.width = (100 - yw) + '%';
+  $('#tnY').textContent = a; $('#tnP').textContent = b;
   ['Y', 'P'].forEach(k => $('#dp' + k).classList.toggle('lead', duelCmp(game.ps[k], game.ps[k === 'Y' ? 'P' : 'Y']) > 0));
 }
 function duelTick() {
@@ -1085,7 +1129,7 @@ function duelTick() {
 }
 function duelEnd() {
   if (!game || !game.duel || game.phase === 'dend') return;
-  clearInterval(MH.div); game.phase = 'dend'; stopAll(); setTimeout(viewReset, 1000);
+  clearInterval(MH.div); game.phase = 'dend'; stopAll(); setTimeout(viewReset, 1000); document.body.classList.remove('duelview');
   const c_ = duelCmp(game.ps.Y, game.ps.P), w = c_ > 0 ? 'Y' : c_ < 0 ? 'P' : null; game.winner = w; game.kind = 'battle';
   mhSend(); show('done');
   const st_ = {}; for (const t of ['Y', 'P']) { const s = game.ps[t]; st_[t] = { right: s.right, wrong: s.wrong, score: s.score, info: s.info, words: s.words, who: MH.seats[t] ? MH.seats[t].name : '' }; }
@@ -1181,21 +1225,17 @@ function rulesHTML(k, o = {}) {
 /* big screen: rules step before the match */
 function rulesStart() {
   const d = G[st.g], k = MH.game;
-  game = { remote: true, phase: 'rules', game: k, rulesEnd: Date.now() + 25000, ack: { Y: false, P: false } };
+  game = { remote: true, phase: 'rules', game: k, rulesEnd: 0, ack: { Y: false, P: false } };
   S.play.style.setProperty('--gc', d.color);
-  S.play.innerHTML = `<div class="bar"><button class="back" id="quit">✕ ออก</button><span class="pill">${esc(d.title)}</span><span class="pill dclock" id="rClock">เริ่มใน 25</span></div>
-    ${rulesHTML(k, { foot: `<div class="rack">${['Y', 'P'].map(t => `<span class="rk ${t}" id="rk${t}">${t === 'Y' ? '🟡' : '🩷'} ${esc(MH.seats[t] ? MH.seats[t].name : '')} <b>กำลังอ่าน…</b></span>`).join('')}<button class="btn go" id="rGoNow">เริ่มเลย ▶</button></div>` })}`;
+  S.play.innerHTML = `<div class="bar"><button class="back" id="quit">✕ ออก</button><span class="pill">${esc(d.title)}</span><span class="pill dclock" id="rClock">รอครูกดเริ่ม</span></div>
+    ${rulesHTML(k, { foot: `<div class="rack">${['Y', 'P'].map(t => `<span class="rk ${t}" id="rk${t}">${t === 'Y' ? '🟡' : '🩷'} ${esc(MH.seats[t] ? MH.seats[t].name : '')} <b>กำลังอ่าน…</b></span>`).join('')}<button class="btn go huge" id="rGoNow">เริ่มแข่ง! ▶</button></div>` })}`;
   show('play', true); mhSend();
-  clearInterval(MH.rv); MH.rv = setInterval(() => {
-    if (!game || game.phase !== 'rules') return clearInterval(MH.rv);
-    const left = Math.max(0, Math.ceil((game.rulesEnd - Date.now()) / 1000)), c = $('#rClock'); if (c) c.textContent = `เริ่มใน ${left}`;
-    if (left <= 0 || (game.ack.Y && game.ack.P)) rulesGo();
-  }, 250);
+  clearInterval(MH.rv);
 }
 function rulesAck(x) {
   if (!game || game.phase !== 'rules' || !MH) return; const s = MH.seats[x.team]; if (!s || s.id !== x.id) return;
   game.ack[x.team] = true; const el = $('#rk' + x.team); if (el) { el.classList.add('ok'); el.querySelector('b').textContent = '✋ พร้อมแล้ว!'; } sfx.tap();
-  if (game.ack.Y && game.ack.P) game.rulesEnd = Math.min(game.rulesEnd, Date.now() + 1500);
+  const c = $('#rClock'); if (c && game.ack.Y && game.ack.P) c.textContent = '✋ พร้อมทั้งคู่แล้ว · กดเริ่มได้เลย';
 }
 function rulesGo() {
   if (!game || game.phase !== 'rules') return; clearInterval(MH.rv);
@@ -1248,20 +1288,20 @@ function castStart() {
   const base = document.createElement('canvas'), out = document.createElement('canvas');
   CAST = { base, bctx: base.getContext('2d'), out, ctx: out.getContext('2d'), lastCopy: 0, pc: null, frames: false, fi: 0, t0: Date.now(), pend: [], team: PH.team, qkey: '', q: null };
   castSize();
-  try { CAST.stream = out.captureStream ? out.captureStream(15) : null; } catch (e) { CAST.stream = null; }
-  CAST.iv = setInterval(castCompose, 80);
+  try { CAST.stream = out.captureStream ? out.captureStream(20) : null; const vt = CAST.stream && CAST.stream.getVideoTracks()[0]; if (vt && 'contentHint' in vt) vt.contentHint = 'detail'; } catch (e) { CAST.stream = null; }
+  CAST.iv = setInterval(castCompose, 50);
   CAST.fiv = setInterval(castFrameSend, 500);
   if (CAST.stream && window.RTCPeerConnection) castOffer(); else CAST.frames = true;
   CAST.watch = setInterval(() => { if (!CAST) return; const s = CAST.pc && CAST.pc.connectionState; if (s === 'connected') CAST.frames = false; else if (Date.now() - CAST.t0 > 7000 || s === 'failed' || s === 'disconnected') CAST.frames = true; if (s === 'failed') castOffer(); }, 1000);
 }
 function castSize() {
   const src = E && E.renderer && E.renderer.domElement; if (!src || !CAST) return;
-  const w = src.width || 360, h = src.height || 640, k = Math.min(1, 270 / Math.min(w, h), 500 / Math.max(w, h));
+  const w = src.width || 360, h = src.height || 640, k = Math.min(1, 540 / Math.min(w, h), 960 / Math.max(w, h));
   const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
   if (CAST.out.width !== W || CAST.out.height !== H) { CAST.base.width = CAST.out.width = W; CAST.base.height = CAST.out.height = H; }
 }
 function castCopy() { // called right after the 3D frame is drawn, while its pixels are still there
-  if (!CAST || !E) return; const now = performance.now(); if (now - CAST.lastCopy < 75) return; CAST.lastCopy = now;
+  if (!CAST || !E) return; const now = performance.now(); if (now - CAST.lastCopy < 45) return; CAST.lastCopy = now;
   castSize(); try { CAST.bctx.drawImage(E.renderer.domElement, 0, 0, CAST.base.width, CAST.base.height); } catch (e) {}
 }
 function castQuestion() {
@@ -1276,39 +1316,43 @@ function castQuestion() {
 function castCompose() {
   if (!CAST) return; const c = CAST.ctx, W = CAST.out.width, H = CAST.out.height, col = CAST.team === 'Y' ? '#FFC81E' : '#FF6FB1';
   c.drawImage(CAST.base, 0, 0);
-  const s = duelState() || { score: 0, hearts: 3 };
-  // top bar
-  c.fillStyle = 'rgba(20,14,50,.78)'; c.fillRect(0, 0, W, 34); c.fillStyle = col; c.fillRect(0, 34, W, 4);
-  c.font = '600 17px Mitr, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.textAlign = 'left';
-  c.fillText('❤'.repeat(Math.max(0, s.hearts || 0)) + '♡'.repeat(Math.max(0, 3 - (s.hearts || 0))), 8, 18);
-  c.textAlign = 'right'; c.fillStyle = '#ffe066'; c.font = '700 18px Mitr, sans-serif'; c.fillText('✅ ' + (s.right || 0) + ' คำ', W - 8, 18);
+  const k = Math.min(W / 270, H / 480); // the big screen draws names, hearts and word counts itself
   // question card (the question pops up as page elements, not in the 3D picture, so redraw it here)
   const q = castQuestion();
   if (q && (q.body || q.opts.length)) {
-    const n = q.opts.length, oh = 30, ph = 54 + (q.body ? 34 : 0) + Math.ceil(n / 2) * (oh + 6), y0 = Math.max(44, H - ph - 12);
-    c.fillStyle = 'rgba(255,255,255,.95)'; roundRect(c, 8, y0, W - 16, ph, 14); c.fill();
-    c.textAlign = 'center'; c.fillStyle = '#2b2350'; c.font = '500 13px Mitr, sans-serif'; c.fillText(q.title.slice(0, 40), W / 2, y0 + 16);
-    let y = y0 + 34; if (q.body) { c.font = '600 22px Mitr, sans-serif'; c.fillText(q.body.slice(0, 26), W / 2, y + 6); y += 34; }
-    const ow = (W - 16 - 18) / 2, cols = ['#ff4d6d', '#2f80ff', '#1fb36b', '#ff9800'];
-    q.opts.forEach((o, i) => { const x = 14 + (i % 2) * (ow + 6), yy = y + Math.floor(i / 2) * (oh + 6);
-      c.fillStyle = o.ok ? '#16a34a' : o.bad ? '#b91c1c' : cols[i % 4]; roundRect(c, x, yy, ow, oh, 9); c.fill();
-      c.fillStyle = '#fff'; c.font = `600 ${o.t.length > 12 ? 12 : 15}px Mitr, sans-serif`; c.fillText(o.t.slice(0, 18), x + ow / 2, yy + oh / 2 + 1); });
+    const n = q.opts.length, oh = 30 * k, ph = (54 + (q.body ? 34 : 0)) * k + Math.ceil(n / 2) * (oh + 6 * k), y0 = Math.max(10 * k, H - ph - 12 * k);
+    c.textBaseline = 'middle'; const cw = Math.min(W - 16 * k, 360 * k), cx = (W - cw) / 2; c.fillStyle = 'rgba(255,255,255,.95)'; roundRect(c, cx, y0, cw, ph, 14 * k); c.fill();
+    c.textAlign = 'center'; c.fillStyle = '#2b2350'; c.font = `500 ${13 * k}px Mitr, sans-serif`; c.fillText(q.title.slice(0, 40), W / 2, y0 + 16 * k);
+    let y = y0 + 34 * k; if (q.body) { c.font = `600 ${22 * k}px Mitr, sans-serif`; c.fillText(q.body.slice(0, 26), W / 2, y + 6 * k); y += 34 * k; }
+    const ow = (cw - 18 * k) / 2, cols = ['#ff4d6d', '#2f80ff', '#1fb36b', '#ff9800'];
+    q.opts.forEach((o, i) => { const x = cx + 6 * k + (i % 2) * (ow + 6 * k), yy = y + Math.floor(i / 2) * (oh + 6 * k);
+      c.fillStyle = o.ok ? '#16a34a' : o.bad ? '#b91c1c' : cols[i % 4]; roundRect(c, x, yy, ow, oh, 9 * k); c.fill();
+      c.fillStyle = '#fff'; c.font = `600 ${(o.t.length > 12 ? 12 : 15) * k}px Mitr, sans-serif`; c.fillText(o.t.slice(0, 18), x + ow / 2, yy + oh / 2 + 1); });
   }
-  if (MATCH && MATCH.done) { c.fillStyle = 'rgba(20,14,50,.6)'; c.fillRect(0, H / 2 - 40, W, 80); c.fillStyle = '#ffe066'; c.textAlign = 'center'; c.font = '700 34px Mitr, sans-serif'; c.fillText('FINISH! 🏁', W / 2, H / 2 + 2); }
+  if (MATCH && MATCH.done) { c.textBaseline = 'middle'; c.fillStyle = 'rgba(20,14,50,.6)'; c.fillRect(0, H / 2 - 40 * k, W, 80 * k); c.fillStyle = '#ffe066'; c.textAlign = 'center'; c.font = `700 ${34 * k}px Mitr, sans-serif`; c.fillText('FINISH! 🏁', W / 2, H / 2 + 2); }
 }
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function castFrameSend() {
   if (!CAST || !CAST.frames || !PH) return;
-  try { const d = CAST.out.toDataURL('image/jpeg', .5); CAST.fi = (CAST.fi + 1) % 2; roomPut(PH.r, `fr${CAST.team}${CAST.fi}`, { d, t: Date.now() }).catch?.(() => {}); } catch (e) {}
+  try { if (!CAST.small) { CAST.small = document.createElement('canvas'); CAST.sctx = CAST.small.getContext('2d'); }
+    const sc = Math.min(1, 400 / Math.min(CAST.out.width, CAST.out.height)); CAST.small.width = Math.round(CAST.out.width * sc); CAST.small.height = Math.round(CAST.out.height * sc);
+    CAST.sctx.drawImage(CAST.out, 0, 0, CAST.small.width, CAST.small.height); const d = CAST.small.toDataURL('image/jpeg', .7); CAST.fi = (CAST.fi + 1) % 2; roomPut(PH.r, `fr${CAST.team}${CAST.fi}`, { d, t: Date.now() }).catch?.(() => {}); } catch (e) {}
 }
 async function castOffer() {
   if (!CAST || !CAST.stream) return; try { CAST.pc && CAST.pc.close(); } catch (e) {}
   const pc = new RTCPeerConnection({ iceServers: ICE }); CAST.pc = pc; CAST.pend = []; CAST.sid = Math.random().toString(36).slice(2, 8);
   CAST.stream.getTracks().forEach(tr => pc.addTrack(tr, CAST.stream));
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') castQuality(pc); };
   pc.onicecandidate = e => { if (e.candidate && CAST && CAST.pc === pc) PH.r.emit('rtc', { k: 'ice', to: 'host', from: PH.id, team: CAST.team, sid: CAST.sid, cand: e.candidate.toJSON() }).catch(() => {}); };
   const off = await pc.createOffer(); await pc.setLocalDescription(off);
   PH.r.emit('rtc', { k: 'offer', to: 'host', from: PH.id, team: CAST.team, sid: CAST.sid, sdp: pc.localDescription.sdp }).catch(() => {});
 }
+async function castQuality(pc) {
+  for (const sd of pc.getSenders()) { if (!sd.track || sd.track.kind !== 'video') continue;
+    try { const p = sd.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}]; Object.assign(p.encodings[0], { maxBitrate: 3000000, maxFramerate: 20, scaleResolutionDownBy: 1 }); p.degradationPreference = 'maintain-resolution'; await sd.setParameters(p); } catch (e) { console.warn('quality', e); } }
+}
+const sdpBitrate = sdp => sdp.replace(/a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\/90000\r\n/g, (m, pt) => m + (new RegExp(`a=fmtp:${pt} `).test(sdp) ? '' : `a=fmtp:${pt} x-google-start-bitrate=1500;x-google-min-bitrate=800;x-google-max-bitrate=3000\r\n`))
+  .replace(/(a=fmtp:\d+ [^\r\n]*)/g, (m) => /x-google/.test(m) || !/profile-level-id|profile-id|level-asymmetry/.test(m) ? m : m + ';x-google-start-bitrate=1500;x-google-min-bitrate=800;x-google-max-bitrate=3000');
 async function castSignal(x) { // messages from the big screen
   if (!CAST || !CAST.pc || !PH || x.to !== PH.id || x.sid !== CAST.sid) return; const pc = CAST.pc;
   try {
@@ -1332,7 +1376,7 @@ async function viewSignal(x) {
       pc.onconnectionstatechange = () => { v.vidOK = pc.connectionState === 'connected'; viewMode(t); };
       pc.onicecandidate = e => { if (e.candidate && v.pc === pc) MH.r.emit('rtc', { k: 'ice', to: x.from, sid: x.sid, cand: e.candidate.toJSON() }).catch(() => {}); };
       await pc.setRemoteDescription({ type: 'offer', sdp: x.sdp });
-      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+      const ans = await pc.createAnswer(); try { ans.sdp = sdpBitrate(ans.sdp); await pc.setLocalDescription(ans); } catch (e) { await pc.setLocalDescription(await pc.createAnswer()); }
       MH.r.emit('rtc', { k: 'answer', to: x.from, sid: x.sid, sdp: pc.localDescription.sdp }).catch(() => {});
       for (const c of v.pend) await pc.addIceCandidate(c).catch(() => {}); v.pend = [];
     } else if (x.k === 'ice' && x.cand && x.sid === v.sid) { if (v.pc && v.pc.remoteDescription) await v.pc.addIceCandidate(x.cand).catch(() => {}); else v.pend.push(x.cand); }
@@ -1432,7 +1476,6 @@ function mhSend() {
   if (!MH || !game || !game.remote) return;
   const seats = {}; for (const t of ['Y', 'P']) { const s = MH.seats[t]; seats[t] = s ? { id: s.id, name: s.name, ready: s.ready } : null; }
   const d = { v: 2, ph: game.phase === 'lobby' ? 'lobby' : game.phase, g: st.g, gt: G[st.g].title, names: st.names, seats, block: Object.keys(MH.block), code: MH.code, game: MH.game };
-  if (game.phase === 'rules') d.rulesLeft = Math.max(0, game.rulesEnd - Date.now());
   if (game.duel) { d.dps = {}; for (const t of ['Y', 'P']) d.dps[t] = { score: game.ps[t].score, right: game.ps[t].right, alive: game.ps[t].alive }; d.left = Math.max(0, game.t0 + (st.dmin || 3) * 60000 - Date.now()); d.winner = game.winner || null; }
   if (game.qs) {
     const q = game.qs[game.i]; Object.assign(d, { qi: game.i, n: game.qs.length, sc: game.score, sec: game.sec });
@@ -1520,7 +1563,7 @@ function phoneState(d) {
     if (note || PH.lobbyKey !== JSON.stringify([PH.seats, PH.want, PH.ready, '', PH.gt, PH.game])) phoneLobby(note);
     return;
   }
-  if (mine && d.ph === 'rules') { PH.team = mine; if (PH.ph !== 'rules') phoneRules(d); const el = $('#phRl'); if (el) el.textContent = `เริ่มเล่นใน ${Math.ceil((d.rulesLeft || 0) / 1000)} วินาที`; return; }
+  if (mine && d.ph === 'rules') { PH.team = mine; if (PH.ph !== 'rules') phoneRules(d); const el = $('#phRl'); if (el) el.textContent = 'อ่านให้เข้าใจ แล้วรอครูกดเริ่มแข่งนะ'; return; }
   if (mine && isDuel(d.game) && ['duel', 'dstop', 'dend'].includes(d.ph)) {
     PH.team = mine;
     if (d.ph === 'duel' && !MATCH && PH.ph !== 'duel') { duelPhoneStart(d); return; }

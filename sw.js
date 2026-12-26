@@ -1,5 +1,5 @@
 /* English Fun Game service worker: works offline after the first visit. */
-const VER = 'efg-e764f6ee68';
+const VER = 'efg-6d68ee0580';
 const SHELL = ['./', 'index.html', 'cloud.js', 'firebase-config.js', 'vendor/fb.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const HEAVY = ['audio/all.mp3', 'vendor/three-bundle.js', "models/Parasaurolophus.glb", "models/RobotExpressive.glb", "models/Stegosaurus.glb", "models/TRex.glb", "models/Triceratops.glb", "models/Velociraptor.glb"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

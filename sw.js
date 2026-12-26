@@ -1,7 +1,7 @@
 /* English Fun Game service worker: works offline after the first visit. */
-const VER = 'efg-3fd09e292c';
+const VER = 'efg-7a5bc51cdb';
 const SHELL = ['./', 'index.html', 'cloud.js', 'firebase-config.js', 'vendor/fb.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
-const HEAVY = ['audio/all-a3fb9d38.mp3', 'vendor/three-bundle.js', "models/Parasaurolophus.glb", "models/RobotExpressive.glb", "models/Stegosaurus.glb", "models/TRex.glb", "models/Triceratops.glb", "models/Velociraptor.glb"];
+const HEAVY = ['audio/all-fb63dcf4.mp3', 'vendor/three-bundle.js', "models/Parasaurolophus.glb", "models/RobotExpressive.glb", "models/Stegosaurus.glb", "models/TRex.glb", "models/Triceratops.glb", "models/Velociraptor.glb"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k.startsWith('efg-')).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(() => caches.open(VER)).then(c => c.addAll(HEAVY).catch(() => {}))); });
 self.addEventListener('fetch', e => {
